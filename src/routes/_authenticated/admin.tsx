@@ -66,6 +66,7 @@ import {
 import { DEMO_PRODUCTS } from "@/lib/demo-products";
 import { db, isBootstrappedAdminEmail } from "@/lib/firebase";
 import { handleFirestoreError, OperationType } from "@/lib/firestore-errors";
+import { deleteFirestoreImagesByUrls } from "@/lib/firestore-images";
 import {
   categoriesQuery,
   demoSeedQuery,
@@ -220,9 +221,13 @@ function ProductsPanel() {
       } catch (error) {
         handleFirestoreError(error, OperationType.DELETE, path);
       }
+      await deleteFirestoreImagesByUrls(product.images);
     },
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ["products"] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["products"] }),
+        queryClient.invalidateQueries({ queryKey: ["storage-usage"] }),
+      ]);
       toast.success("Product removed");
     },
     onError: () => toast.error("The product wasn't removed. Please try again."),

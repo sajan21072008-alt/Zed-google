@@ -200,20 +200,22 @@ function ShopPage() {
         <div className="absolute inset-0 bg-brand-wash opacity-70" aria-hidden="true" />
         <div className="relative mx-auto max-w-6xl px-4 pt-6 sm:pt-8">
           <h1 className="sr-only">Zed Store</h1>
-          <div className="relative max-w-xl">
-            <Search
-              className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-              aria-hidden="true"
-            />
-            <Input
-              type="search"
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              placeholder="Search products or niche"
-              aria-label="Search products or niche"
-              maxLength={100}
-              className="h-12 rounded-full bg-background pl-11 pr-4 text-base shadow-card"
-            />
+          <div className="search-travel-border max-w-xl">
+            <div className="relative z-10 rounded-full bg-background">
+              <Search
+                className="pointer-events-none absolute left-4 top-1/2 z-20 size-4 -translate-y-1/2 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <Input
+                type="search"
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                placeholder="Search products or niche"
+                aria-label="Search products or niche"
+                maxLength={100}
+                className="h-11 rounded-full border-0 bg-background pl-11 pr-4 text-base shadow-none focus-visible:ring-0 focus-visible:ring-offset-0"
+              />
+            </div>
           </div>
         </div>
         <div className="relative pb-6 sm:pb-8">

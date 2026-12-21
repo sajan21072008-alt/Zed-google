@@ -174,6 +174,7 @@ export const showcaseSettingsSchema = z.object({
 export type ShowcaseSettingsInput = z.infer<typeof showcaseSettingsSchema>;
 
 const LOCAL_DEMO_IMAGE_REGEX = /^\/images\/[a-zA-Z0-9][a-zA-Z0-9._-]*\.(jpg|jpeg|png|webp|avif)$/;
+const FIRESTORE_IMAGE_REGEX = /^\/api\/public\/fb-image\/[a-zA-Z0-9_-]{8,64}$/;
 
 /** Validates external links with URL parsing, rejecting unsafe schemes, credentials, and markup characters. */
 export function safeHref(value: unknown): string | null {
@@ -192,13 +193,13 @@ export function safeHref(value: unknown): string | null {
   }
 }
 
-/** Allows only valid https:// image URLs or flat local /images/ demo asset filenames. */
+/** Allows only valid https:// image URLs, flat /images/ demo assets, or Firestore image paths. */
 export function safeImageUrl(value: unknown): string | null {
   if (typeof value !== "string") return null;
   const trimmed = value.trim();
   if (trimmed.length < 8 || trimmed.length > 2000) return null;
   if (/[\s"'<>]/.test(trimmed)) return null;
-  if (LOCAL_DEMO_IMAGE_REGEX.test(trimmed)) {
+  if (LOCAL_DEMO_IMAGE_REGEX.test(trimmed) || FIRESTORE_IMAGE_REGEX.test(trimmed)) {
     return trimmed.includes("..") ? null : trimmed;
   }
   try {

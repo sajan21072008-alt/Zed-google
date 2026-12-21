@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Eye, MessageSquare, MousePointerClick, Package } from "lucide-react";
+import { Eye, HardDrive, MessageSquare, MousePointerClick, Package } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 import { PlatformBadge } from "@/components/platform-badge";
@@ -8,6 +8,12 @@ import { CATEGORIES, PLATFORMS } from "@/lib/catalog";
 import { categoriesQuery, productListQuery } from "@/lib/products.queries";
 import { collection, getCountFromServer } from "firebase/firestore";
 import { db } from "@/lib/firebase";
+import {
+  formatStorageBytes,
+  getFirestoreImageStorageUsage,
+  MAX_FIRESTORE_STORAGE_BYTES,
+  type FirestoreStorageUsage,
+} from "@/lib/firestore-images";
 import { handleFirestoreError, OperationType } from "@/lib/firestore-errors";
 
 function formatShortDay(dateKey: string): string {
@@ -59,6 +65,10 @@ export function OverviewPanel() {
         handleFirestoreError(error, OperationType.LIST, "contact_messages");
       }
     },
+  });
+  const storageUsage = useQuery({
+    queryKey: ["storage-usage"],
+    queryFn: getFirestoreImageStorageUsage,
   });
 
   const rows = analytics.data ?? [];
@@ -126,6 +136,8 @@ export function OverviewPanel() {
           icon={Package}
         />
       </div>
+
+      <StorageUsageCard query={storageUsage} />
 
       <section
         aria-labelledby="overview-chart-heading"
@@ -246,5 +258,94 @@ export function OverviewPanel() {
         </section>
       </div>
     </div>
+  );
+}
+
+function StorageUsageCard({
+  query,
+}: {
+  query: ReturnType<typeof useQuery<FirestoreStorageUsage>>;
+}) {
+  const data = query.data;
+  const limitBytes = data?.limitBytes ?? MAX_FIRESTORE_STORAGE_BYTES;
+  const usedBytes = data?.usedBytes ?? 0;
+  const fileCount = data?.fileCount ?? 0;
+  const pct = limitBytes > 0 ? Math.min(100, Math.round((usedBytes / limitBytes) * 1000) / 10) : 0;
+  const isFull = usedBytes >= limitBytes;
+  const isNearFull = !isFull && pct >= 80;
+
+  return (
+    <section
+      aria-labelledby="storage-usage-heading"
+      className="rounded-2xl border bg-card p-4 shadow-card sm:rounded-3xl sm:p-5"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-accent text-accent-foreground sm:size-9 sm:rounded-2xl">
+            <HardDrive className="size-4" aria-hidden="true" />
+          </span>
+          <div>
+            <h2 id="storage-usage-heading" className="text-base font-bold">
+              Image storage (Firebase)
+            </h2>
+            <p className="text-xs text-muted-foreground">
+              {fileCount} {fileCount === 1 ? "image" : "images"} stored · Auto-compressed on upload
+            </p>
+          </div>
+        </div>
+        {data ? (
+          <p className="font-display text-sm font-bold sm:text-base">
+            {formatStorageBytes(usedBytes)}{" "}
+            <span className="font-sans text-xs font-normal text-muted-foreground">
+              / {formatStorageBytes(limitBytes)} ({pct}%)
+            </span>
+          </p>
+        ) : null}
+      </div>
+
+      {query.isPending ? (
+        <p className="mt-3 text-xs text-muted-foreground">Checking Firebase storage usage…</p>
+      ) : query.isError ? (
+        <p className="mt-3 text-xs text-destructive">
+          Could not load Firebase storage usage right now. Refresh to try again.
+        </p>
+      ) : (
+        <div className="mt-3 space-y-1.5">
+          <div
+            className="h-2.5 overflow-hidden rounded-full bg-muted"
+            role="progressbar"
+            aria-valuenow={pct}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-label="Firebase image storage used"
+          >
+            <div
+              className={`h-full rounded-full transition-all ${
+                isFull
+                  ? "bg-destructive"
+                  : isNearFull
+                    ? "bg-amber-500"
+                    : "bg-brand-gradient"
+              }`}
+              style={{ width: `${Math.max(usedBytes > 0 ? 1.5 : 0, pct)}%` }}
+            />
+          </div>
+          {isFull ? (
+            <p className="text-xs font-medium text-destructive">
+              1 GB storage limit is full. Delete unused images before uploading more.
+            </p>
+          ) : isNearFull ? (
+            <p className="text-xs font-medium text-amber-600 dark:text-amber-400">
+              Storage is over 80% full. Consider removing unused images soon.
+            </p>
+          ) : (
+            <p className="text-xs text-muted-foreground">
+              {formatStorageBytes(Math.max(0, limitBytes - usedBytes))} remaining of 1 GB limit · Max
+              5 MB raw photo before compression.
+            </p>
+          )}
+        </div>
+      )}
+    </section>
   );
 }

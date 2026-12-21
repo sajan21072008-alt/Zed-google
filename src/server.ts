@@ -2,6 +2,7 @@ import "./lib/error-capture";
 
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
+import { handleFirestoreImageRequest } from "./lib/firestore-images.server";
 
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
@@ -58,6 +59,15 @@ function withSecurityHeaders(response: Response): Response {
   if (!headers.has("cross-origin-opener-policy")) {
     headers.set("cross-origin-opener-policy", "same-origin-allow-popups");
   }
+  if (!headers.has("x-permitted-cross-domain-policies")) {
+    headers.set("x-permitted-cross-domain-policies", "none");
+  }
+  if (!headers.has("x-dns-prefetch-control")) {
+    headers.set("x-dns-prefetch-control", "off");
+  }
+  if (!headers.has("strict-transport-security")) {
+    headers.set("strict-transport-security", "max-age=31536000; includeSubDomains");
+  }
   return new Response(response.body, {
     status: response.status,
     statusText: response.statusText,
@@ -71,6 +81,8 @@ function withSecurityHeaders(response: Response): Response {
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
+      const mediaResponse = await handleFirestoreImageRequest(request);
+      if (mediaResponse) return withSecurityHeaders(mediaResponse);
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
       const normalized = await normalizeCatastrophicSsrResponse(response);

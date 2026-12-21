@@ -39,7 +39,7 @@
         },
         "images": {
           "type": "array",
-          "description": "1 to 8 HTTPS product image URLs or local /images/ demo asset paths."
+          "description": "1 to 8 HTTPS image URLs, local /images/ demo asset paths, or Firestore-backed /api/public/fb-image/{imageId} paths."
         },
         "category": {
           "type": "string",
@@ -251,6 +251,42 @@
         }
       },
       "required": ["date", "visits", "clicks", "updated_at"]
+    },
+    "ProductImage": {
+      "title": "ProductImage",
+      "description": "Compressed product image stored directly in Firestore (immutable once created).",
+      "type": "object",
+      "properties": {
+        "mimeType": {
+          "type": "string",
+          "enum": ["image/webp", "image/jpeg", "image/png"],
+          "description": "Validated raster image MIME type."
+        },
+        "dataBase64": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 750000,
+          "description": "Compressed image binary encoded as base64 without data-URI prefix."
+        },
+        "sizeBytes": {
+          "type": "integer",
+          "description": "Binary byte length of the stored image."
+        },
+        "width": {
+          "type": "integer",
+          "description": "Optional resized pixel width."
+        },
+        "height": {
+          "type": "integer",
+          "description": "Optional resized pixel height."
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server-assigned upload timestamp."
+        }
+      },
+      "required": ["mimeType", "dataBase64", "sizeBytes", "created_at"]
     }
   },
   "firestore": {
@@ -277,6 +313,10 @@
     "/analytics_daily/{dateKey}": {
       "schema": { "$ref": "#/entities/DailyAnalytics" },
       "description": "Write-by-+1 daily site visit and Buy click counters; readable and deletable only by verified store admins."
+    },
+    "/product_images/{imageId}": {
+      "schema": { "$ref": "#/entities/ProductImage" },
+      "description": "Public-get immutable compressed product images; list/create/delete restricted to verified store admins."
     }
   }
 }

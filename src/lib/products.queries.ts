@@ -12,6 +12,8 @@ import {
 } from "firebase/firestore";
 
 import {
+  isCategorySlug,
+  isPlatform,
   mergeCategories,
   safeImageUrl,
   type CategoryItem,
@@ -42,33 +44,53 @@ export interface ProductFilters {
 }
 
 export function toIsoString(value: unknown): string {
-  if (value instanceof Timestamp) return value.toDate().toISOString();
-  if (typeof value === "string") return value;
-  if (
-    value !== null &&
-    typeof value === "object" &&
-    "toDate" in value &&
-    typeof (value as { toDate: unknown }).toDate === "function"
-  ) {
-    return (value as { toDate: () => Date }).toDate().toISOString();
+  try {
+    if (value instanceof Timestamp) {
+      const d = value.toDate();
+      return Number.isNaN(d.getTime()) ? new Date(0).toISOString() : d.toISOString();
+    }
+    if (typeof value === "string") return value;
+    if (
+      value !== null &&
+      typeof value === "object" &&
+      "toDate" in value &&
+      typeof (value as { toDate: unknown }).toDate === "function"
+    ) {
+      const d = (value as { toDate: () => Date }).toDate();
+      return d instanceof Date && !Number.isNaN(d.getTime())
+        ? d.toISOString()
+        : new Date(0).toISOString();
+    }
+  } catch {
+    return new Date(0).toISOString();
   }
   return new Date(0).toISOString();
 }
 
 function mapProductDoc(id: string, data: Record<string, unknown>): Product {
+  const rawPrice = data["price"];
+  const rawOriginalPrice = data["original_price"];
+  const rawCategory = data["category"];
+  const rawPlatform = data["platform"];
+
   return {
     id,
     name: typeof data["name"] === "string" ? data["name"] : "",
     description: typeof data["description"] === "string" ? data["description"] : "",
     niche: typeof data["niche"] === "string" ? data["niche"] : "",
     brand: typeof data["brand"] === "string" ? data["brand"] : "",
-    price: typeof data["price"] === "number" ? data["price"] : 0,
-    original_price: typeof data["original_price"] === "number" ? data["original_price"] : null,
+    price: typeof rawPrice === "number" && Number.isFinite(rawPrice) && rawPrice >= 0 ? rawPrice : 0,
+    original_price:
+      typeof rawOriginalPrice === "number" &&
+      Number.isFinite(rawOriginalPrice) &&
+      rawOriginalPrice >= 0
+        ? rawOriginalPrice
+        : null,
     images: Array.isArray(data["images"])
-      ? data["images"].filter((v): v is string => typeof v === "string")
+      ? data["images"].map((v) => safeImageUrl(v)).filter((v): v is string => v !== null)
       : [],
-    category: typeof data["category"] === "string" ? data["category"] : "electronics",
-    platform: typeof data["platform"] === "string" ? data["platform"] : "amazon",
+    category: isCategorySlug(rawCategory) ? rawCategory : "electronics",
+    platform: isPlatform(rawPlatform) ? rawPlatform : "amazon",
     affiliate_url: typeof data["affiliate_url"] === "string" ? data["affiliate_url"] : "",
     is_featured: data["is_featured"] === true,
     is_trending: data["is_trending"] === true,

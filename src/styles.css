@@ -274,6 +274,64 @@
   }
 }
 
+@keyframes border-travel-spin {
+  from {
+    transform: translate(-50%, -50%) rotate(0deg);
+  }
+  to {
+    transform: translate(-50%, -50%) rotate(360deg);
+  }
+}
+
+.search-travel-border {
+  position: relative;
+  overflow: hidden;
+  border-radius: 9999px;
+  padding: 2px;
+  background: var(--border);
+  box-shadow: var(--shadow-card);
+  transition: box-shadow 220ms ease;
+}
+
+.search-travel-border:focus-within {
+  box-shadow:
+    0 0 0 3px color-mix(in oklab, var(--ring) 25%, transparent),
+    var(--shadow-card);
+}
+
+.search-travel-border::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(160%, 720px);
+  aspect-ratio: 1 / 1;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    var(--brand-orange) 22deg,
+    var(--brand-pink) 48deg,
+    var(--brand-purple) 72deg,
+    transparent 96deg,
+    transparent 180deg,
+    var(--brand-blue) 202deg,
+    var(--brand-purple) 228deg,
+    var(--brand-pink) 252deg,
+    transparent 276deg,
+    transparent 360deg
+  );
+  animation: border-travel-spin 4.2s linear infinite;
+  will-change: transform;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .search-travel-border::before {
+    animation: none;
+    background: var(--gradient-brand);
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   html {
     scroll-behavior: smooth;

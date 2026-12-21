@@ -74,6 +74,11 @@ describe("safe URL and image validation", () => {
       "https://cdn.example.com/photo.jpg",
     );
     expect(safeImageUrl("/images/demo-headphones.jpg")).toBe("/images/demo-headphones.jpg");
+    expect(safeImageUrl("/api/public/fb-image/abc123XYZ_456")).toBe(
+      "/api/public/fb-image/abc123XYZ_456",
+    );
+    expect(safeImageUrl("/api/public/fb-image/../secret")).toBeNull();
+    expect(safeImageUrl("/api/public/fb-image/short")).toBeNull();
     expect(safeImageUrl("/images/../secret.jpg")).toBeNull();
     expect(safeImageUrl("/images/sub/photo.jpg")).toBeNull();
     expect(safeImageUrl("http://insecure.example.com/photo.jpg")).toBeNull();

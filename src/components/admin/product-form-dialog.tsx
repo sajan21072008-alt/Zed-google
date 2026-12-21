@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { addDoc, collection, doc, serverTimestamp, updateDoc } from "firebase/firestore";
-import { Link2, X } from "lucide-react";
-import { useEffect, useState, type FormEvent } from "react";
+import { Link2, Upload, X } from "lucide-react";
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -28,6 +28,7 @@ import {
   type ProductInput,
 } from "@/lib/catalog";
 import { db } from "@/lib/firebase";
+import { ImageUploadError, uploadProductImageToFirestore } from "@/lib/firestore-images";
 import { handleFirestoreError, OperationType } from "@/lib/firestore-errors";
 import { categoriesQuery } from "@/lib/products.queries";
 
@@ -94,6 +95,8 @@ export function ProductFormDialog({
   const [values, setValues] = useState<FormValues>(EMPTY);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [imageUrl, setImageUrl] = useState("");
+  const [uploading, setUploading] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const categoryOptions =
     values.category && !categories.some((c) => c.value === values.category)
       ? [
@@ -166,6 +169,59 @@ export function ProductFormDialog({
       const { images: _removed, ...rest } = e;
       return rest;
     });
+  }
+
+  async function handleFileUpload(e: ChangeEvent<HTMLInputElement>) {
+    const selected = Array.from(e.target.files ?? []);
+    e.target.value = "";
+    if (selected.length === 0) return;
+
+    const remaining = 8 - values.images.length;
+    if (remaining <= 0) {
+      setErrors((prev) => ({ ...prev, images: "Up to 8 images per product" }));
+      return;
+    }
+
+    setUploading(true);
+    const uploaded: string[] = [];
+    let lastError = "";
+    try {
+      for (const file of selected.slice(0, remaining)) {
+        try {
+          const url = await uploadProductImageToFirestore(file);
+          uploaded.push(url);
+        } catch (err) {
+          if (err instanceof ImageUploadError) {
+            lastError = err.message;
+          } else {
+            lastError = "Could not save the image to Firebase. Please try again.";
+          }
+          break;
+        }
+      }
+      if (uploaded.length > 0) {
+        setValues((prev) => ({
+          ...prev,
+          images: [...prev.images, ...uploaded].slice(0, 8),
+        }));
+        setErrors((prev) => {
+          const { images: _removed, ...rest } = prev;
+          return rest;
+        });
+        void queryClient.invalidateQueries({ queryKey: ["storage-usage"] });
+        toast.success(
+          uploaded.length === 1
+            ? "Image saved to Firebase"
+            : `${uploaded.length} images saved to Firebase`,
+        );
+      }
+      if (lastError) {
+        setErrors((prev) => ({ ...prev, images: lastError }));
+        toast.error(lastError);
+      }
+    } finally {
+      setUploading(false);
+    }
   }
 
   function handleSubmit(e: FormEvent) {
@@ -375,33 +431,52 @@ export function ProductFormDialog({
                   ))}
                 </ul>
               ) : null}
-              <div className="flex gap-2">
-                <Input
-                  id="p-image-url"
-                  value={imageUrl}
-                  placeholder="Paste an https:// image link"
-                  aria-label="Image link"
-                  onChange={(e) => setImageUrl(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      e.preventDefault();
-                      addImageUrl();
-                    }
-                  }}
+              <div className="flex flex-wrap gap-2">
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,image/avif"
+                  multiple
+                  className="hidden"
+                  onChange={(e) => void handleFileUpload(e)}
                 />
                 <Button
                   type="button"
-                  variant="secondary"
-                  size="icon"
-                  aria-label="Add image link"
-                  onClick={addImageUrl}
+                  variant="outline"
+                  className="rounded-full"
+                  disabled={uploading || values.images.length >= 8}
+                  onClick={() => fileInputRef.current?.click()}
                 >
-                  <Link2 />
+                  <Upload /> {uploading ? "Uploading…" : "Upload photo"}
                 </Button>
+                <div className="flex min-w-52 flex-1 gap-2">
+                  <Input
+                    id="p-image-url"
+                    value={imageUrl}
+                    placeholder="Or paste an https:// image link"
+                    aria-label="Image link"
+                    onChange={(e) => setImageUrl(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        addImageUrl();
+                      }
+                    }}
+                  />
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="icon"
+                    aria-label="Add image link"
+                    onClick={addImageUrl}
+                  >
+                    <Link2 />
+                  </Button>
+                </div>
               </div>
               <p className="text-xs text-muted-foreground">
-                Add 1 to 8 direct https:// image links (or /images/ demo photos). The first image is
-                shown on product cards.
+                Upload JPG, PNG, WebP, or AVIF photos (up to 5 MB each; auto-compressed and saved
+                to Firebase), or paste direct https:// links. Up to 8 images per product.
               </p>
               {fieldError("images")}
             </div>
