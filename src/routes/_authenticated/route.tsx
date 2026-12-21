@@ -6,7 +6,17 @@ import { auth } from "@/lib/firebase";
 function getCurrentFirebaseUser(): Promise<User | null> {
   if (auth.currentUser) return Promise.resolve(auth.currentUser);
   return new Promise((resolve) => {
+    let settled = false;
+    const timer = window.setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      unsubscribe();
+      resolve(null);
+    }, 4000);
     const unsubscribe = onAuthStateChanged(auth, (user) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
       unsubscribe();
       resolve(user);
     });

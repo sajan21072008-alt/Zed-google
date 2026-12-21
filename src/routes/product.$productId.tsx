@@ -6,7 +6,7 @@ import { useState } from "react";
 import { BuyButton } from "@/components/buy-button";
 import { PlatformBadge } from "@/components/platform-badge";
 import { ProductGrid } from "@/components/product-card";
-import { categoryLabel, formatPrice, platformLabel } from "@/lib/catalog";
+import { categoryLabel, formatPrice, platformLabel, safeImageUrl } from "@/lib/catalog";
 import { categoriesQuery, productQuery, relatedProductsQuery } from "@/lib/products.queries";
 import { cn } from "@/lib/utils";
 
@@ -78,7 +78,10 @@ function ProductPage() {
 
   if (!product) return <ProductNotFound />;
 
-  const mainImage = product.images[active] ?? product.images[0];
+  const safeImages = product.images
+    .map((src) => safeImageUrl(src))
+    .filter((src): src is string => src !== null);
+  const mainImage = safeImages[active] ?? safeImages[0] ?? null;
   const platform = platformLabel(product.platform);
 
   return (
@@ -105,11 +108,11 @@ function ProductPage() {
             )}
             <PlatformBadge platform={product.platform} className="absolute left-4 top-4" />
           </div>
-          {product.images.length > 1 ? (
+          {safeImages.length > 1 ? (
             <div className="mt-3 flex gap-2 overflow-x-auto pb-1">
-              {product.images.map((src, i) => (
+              {safeImages.map((src, i) => (
                 <button
-                  key={src}
+                  key={`${src}-${i}`}
                   type="button"
                   onClick={() => setActive(i)}
                   aria-label={`Show image ${i + 1}`}

@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 
-import { formatPrice, type Product } from "@/lib/catalog";
+import { formatPrice, safeImageUrl, type Product } from "@/lib/catalog";
 
 interface ShowcaseCardItem {
   id: string;
@@ -108,14 +108,18 @@ export function DealMarquee({
   showDemoFallback?: boolean;
 }) {
   const liveItems: ShowcaseCardItem[] = products
-    .filter((p) => Boolean(p.images[0]))
-    .map((p) => ({
-      id: p.id,
-      name: p.name,
-      price: p.price,
-      image: p.images[0] ?? "",
-      category: p.category,
-    }));
+    .map((p) => {
+      const image = safeImageUrl(p.images[0]);
+      if (!image) return null;
+      return {
+        id: p.id,
+        name: p.name,
+        price: p.price,
+        image,
+        category: p.category,
+      };
+    })
+    .filter((item): item is ShowcaseCardItem => item !== null);
 
   const items = liveItems.length > 0 ? liveItems : showDemoFallback ? DEMO_SHOWCASE_ITEMS : [];
   if (items.length === 0) return null;

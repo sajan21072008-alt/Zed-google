@@ -23,6 +23,7 @@ import {
   categoryLabel,
   PLATFORMS,
   productInputSchema,
+  safeImageUrl,
   type Product,
   type ProductInput,
 } from "@/lib/catalog";
@@ -146,12 +147,20 @@ export function ProductFormDialog({
   });
 
   function addImageUrl() {
-    const url = imageUrl.trim();
-    if (!/^(https:\/\/|\/images\/)\S+$/i.test(url) || url.length > 2000) {
+    const safeUrl = safeImageUrl(imageUrl);
+    if (!safeUrl) {
       setErrors((e) => ({ ...e, images: "Image links must start with https:// or /images/" }));
       return;
     }
-    setValues((v) => ({ ...v, images: [...v.images, url].slice(0, 8) }));
+    if (values.images.includes(safeUrl)) {
+      setErrors((e) => ({ ...e, images: "This image link is already added" }));
+      return;
+    }
+    if (values.images.length >= 8) {
+      setErrors((e) => ({ ...e, images: "Up to 8 images per product" }));
+      return;
+    }
+    setValues((v) => ({ ...v, images: [...v.images, safeUrl] }));
     setImageUrl("");
     setErrors((e) => {
       const { images: _removed, ...rest } = e;
@@ -391,7 +400,8 @@ export function ProductFormDialog({
                 </Button>
               </div>
               <p className="text-xs text-muted-foreground">
-                Add 1 to 8 direct https:// image links. The first image is shown on product cards.
+                Add 1 to 8 direct https:// image links (or /images/ demo photos). The first image is
+                shown on product cards.
               </p>
               {fieldError("images")}
             </div>

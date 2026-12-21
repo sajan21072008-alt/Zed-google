@@ -1,8 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { signOut } from "firebase/auth";
+import { createFileRoute, Link, Navigate } from "@tanstack/react-router";
 import {
-  addDoc,
   collection,
   deleteDoc,
   doc,
@@ -14,6 +12,7 @@ import {
   serverTimestamp,
   setDoc,
   updateDoc,
+  writeBatch,
 } from "firebase/firestore";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -57,6 +56,7 @@ import {
   categoryLabel,
   formatPrice,
   PLATFORMS,
+  safeImageUrl,
   showcaseSettingsSchema,
   slugifyCategory,
   type CategoryItem,
@@ -64,7 +64,7 @@ import {
   type Product,
 } from "@/lib/catalog";
 import { DEMO_PRODUCTS } from "@/lib/demo-products";
-import { auth, db, isBootstrappedAdminEmail } from "@/lib/firebase";
+import { db, isBootstrappedAdminEmail } from "@/lib/firebase";
 import { handleFirestoreError, OperationType } from "@/lib/firestore-errors";
 import {
   categoriesQuery,
@@ -94,8 +94,6 @@ export const Route = createFileRoute("/_authenticated/admin")({
 
 function AdminPage() {
   const { userId, userEmail, emailVerified } = Route.useRouteContext();
-  const queryClient = useQueryClient();
-  const navigate = useNavigate();
 
   const role = useQuery({
     queryKey: ["is-admin", userId, userEmail, emailVerified],
@@ -114,13 +112,6 @@ function AdminPage() {
     },
   });
 
-  async function handleSignOut() {
-    await queryClient.cancelQueries();
-    queryClient.clear();
-    await signOut(auth);
-    void navigate({ to: "/auth", replace: true });
-  }
-
   if (role.isPending) {
     return <p className="p-16 text-center text-muted-foreground">Loading…</p>;
   }
@@ -134,23 +125,7 @@ function AdminPage() {
   }
 
   if (!role.data) {
-    return (
-      <div className="mx-auto max-w-md px-4 py-20 text-center">
-        <h1 className="text-2xl font-bold">This account can't manage the store</h1>
-        <p className="mt-2 text-muted-foreground">
-          {userEmail ? `${userEmail} is` : "You are"} signed in, but only the store admin can add or
-          edit products.
-        </p>
-        <div className="mt-6 flex flex-wrap justify-center gap-3">
-          <Button asChild className="rounded-full bg-brand-gradient text-on-brand hover:brightness-110">
-            <Link to="/">Back to store</Link>
-          </Button>
-          <Button variant="outline" className="rounded-full" onClick={() => void handleSignOut()}>
-            Sign out
-          </Button>
-        </div>
-      </div>
-    );
+    return <Navigate to="/" replace />;
   }
 
   return (
@@ -175,19 +150,19 @@ function AdminPage() {
             Messages
           </TabsTrigger>
         </TabsList>
-        <TabsContent value="overview" className="mt-3">
+        <TabsContent value="overview" className="animate-page-in mt-3">
           <OverviewPanel />
         </TabsContent>
-        <TabsContent value="products" className="mt-3">
+        <TabsContent value="products" className="animate-page-in mt-3">
           <ProductsPanel />
         </TabsContent>
-        <TabsContent value="categories" className="mt-3">
+        <TabsContent value="categories" className="animate-page-in mt-3">
           <CategoriesPanel />
         </TabsContent>
-        <TabsContent value="showcase" className="mt-3">
+        <TabsContent value="showcase" className="animate-page-in mt-3">
           <ShowcasePanel />
         </TabsContent>
-        <TabsContent value="messages" className="mt-3">
+        <TabsContent value="messages" className="animate-page-in mt-3">
           <MessagesPanel />
         </TabsContent>
       </Tabs>
@@ -210,19 +185,19 @@ function ProductsPanel() {
   const seedDemo = useMutation({
     mutationFn: async () => {
       try {
-        await Promise.all(
-          DEMO_PRODUCTS.map((item) =>
-            addDoc(collection(db, "products"), {
-              ...item,
-              created_at: serverTimestamp(),
-              updated_at: serverTimestamp(),
-            }),
-          ),
-        );
-        await setDoc(doc(db, "settings", "demo_seed"), {
+        const batch = writeBatch(db);
+        for (const item of DEMO_PRODUCTS) {
+          batch.set(doc(collection(db, "products")), {
+            ...item,
+            created_at: serverTimestamp(),
+            updated_at: serverTimestamp(),
+          });
+        }
+        batch.set(doc(db, "settings", "demo_seed"), {
           seeded: true,
           updated_at: serverTimestamp(),
         });
+        await batch.commit();
       } catch (error) {
         handleFirestoreError(error, OperationType.CREATE, "products");
       }
@@ -315,12 +290,16 @@ function ProductsPanel() {
               key={p.id}
               className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-3xl border bg-card p-3 shadow-card"
             >
-              <img
-                src={p.images[0]}
-                alt=""
-                loading="lazy"
-                className="size-16 shrink-0 rounded-2xl bg-muted object-cover"
-              />
+              {safeImageUrl(p.images[0]) ? (
+                <img
+                  src={safeImageUrl(p.images[0]) ?? undefined}
+                  alt=""
+                  loading="lazy"
+                  className="size-16 shrink-0 rounded-2xl bg-muted object-cover"
+                />
+              ) : (
+                <div className="size-16 shrink-0 rounded-2xl bg-muted" aria-hidden="true" />
+              )}
               <div className="min-w-0">
                 <Link
                   to="/product/$productId"

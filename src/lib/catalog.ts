@@ -173,12 +173,51 @@ export const showcaseSettingsSchema = z.object({
 
 export type ShowcaseSettingsInput = z.infer<typeof showcaseSettingsSchema>;
 
+const LOCAL_DEMO_IMAGE_REGEX = /^\/images\/[a-zA-Z0-9][a-zA-Z0-9._-]*\.(jpg|jpeg|png|webp|avif)$/;
+
+/** Validates external links with URL parsing, rejecting unsafe schemes, credentials, and markup characters. */
+export function safeHref(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  if (trimmed.length < 8 || trimmed.length > 2000) return null;
+  if (/[\s"'<>]/.test(trimmed)) return null;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return null;
+    if (parsed.username || parsed.password) return null;
+    if (!parsed.hostname) return null;
+    return parsed.toString();
+  } catch {
+    return null;
+  }
+}
+
+/** Allows only valid https:// image URLs or flat local /images/ demo asset filenames. */
+export function safeImageUrl(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  if (trimmed.length < 8 || trimmed.length > 2000) return null;
+  if (/[\s"'<>]/.test(trimmed)) return null;
+  if (LOCAL_DEMO_IMAGE_REGEX.test(trimmed)) {
+    return trimmed.includes("..") ? null : trimmed;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== "https:") return null;
+    if (parsed.username || parsed.password) return null;
+    if (!parsed.hostname) return null;
+    return parsed.toString();
+  } catch {
+    return null;
+  }
+}
+
 const imageRef = z
   .string()
   .trim()
   .min(8, "Image links must start with https:// or /images/")
   .max(2000, "Keep image links under 2000 characters")
-  .regex(/^(https:\/\/|\/images\/)\S+$/i, "Image links must start with https:// or /images/");
+  .refine((v) => safeImageUrl(v) !== null, "Image links must start with https:// or /images/");
 
 export const productInputSchema = z.object({
   name: z
@@ -199,8 +238,17 @@ export const productInputSchema = z.object({
     .max(60, "Keep the brand under 60 characters")
     .optional()
     .default(""),
-  price: z.number({ message: "Enter a price" }).min(0, "Price cannot be negative").max(99999999),
-  original_price: z.number().min(0, "Price cannot be negative").max(99999999).nullable(),
+  price: z
+    .number({ message: "Enter a price" })
+    .finite("Enter a valid price")
+    .min(0, "Price cannot be negative")
+    .max(99999999),
+  original_price: z
+    .number()
+    .finite("Enter a valid price")
+    .min(0, "Price cannot be negative")
+    .max(99999999)
+    .nullable(),
   category: z
     .string()
     .trim()
@@ -213,7 +261,10 @@ export const productInputSchema = z.object({
     .trim()
     .min(8, "Enter the full affiliate link, starting with https://")
     .max(2000)
-    .regex(/^https?:\/\/\S+$/i, "Enter the full affiliate link, starting with https://"),
+    .refine(
+      (v) => safeHref(v) !== null,
+      "Enter a valid affiliate link starting with https://",
+    ),
   images: z.array(imageRef).min(1, "Add at least one image").max(8, "Up to 8 images"),
   is_featured: z.boolean(),
   is_trending: z.boolean(),

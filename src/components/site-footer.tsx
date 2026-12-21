@@ -24,9 +24,6 @@ export function SiteFooter() {
           <Link to="/about" hash="disclosure" className="text-muted-foreground transition-colors hover:text-foreground">
             Affiliate disclosure
           </Link>
-          <Link to="/admin" className="text-muted-foreground transition-colors hover:text-foreground">
-            Store admin
-          </Link>
         </nav>
       </div>
     </footer>

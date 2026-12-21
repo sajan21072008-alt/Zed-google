@@ -21,6 +21,9 @@ interface ListingRequestFormProps {
   resetLabel?: string;
 }
 
+const SUBMIT_COOLDOWN_MS = 30_000;
+const LAST_SUBMIT_KEY = "zed_last_listing_request_at";
+
 export function ListingRequestForm({
   idPrefix = "listing",
   messageLabel = "Product name, link or note",
@@ -43,6 +46,11 @@ export function ListingRequestForm({
           message: data.message,
           created_at: serverTimestamp(),
         });
+        try {
+          window.sessionStorage.setItem(LAST_SUBMIT_KEY, String(Date.now()));
+        } catch {
+          // Ignore storage errors.
+        }
         return { ok: true };
       } catch (error) {
         handleFirestoreError(error, OperationType.CREATE, "contact_messages");
@@ -61,6 +69,16 @@ export function ListingRequestForm({
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
     if (mutation.isPending) return;
+    try {
+      const last = Number(window.sessionStorage.getItem(LAST_SUBMIT_KEY) ?? "0");
+      if (Number.isFinite(last) && last > 0 && Date.now() - last < SUBMIT_COOLDOWN_MS) {
+        const waitSec = Math.ceil((SUBMIT_COOLDOWN_MS - (Date.now() - last)) / 1000);
+        toast.error(`Please wait ${waitSec}s before sending another request.`);
+        return;
+      }
+    } catch {
+      // Continue when storage is unavailable.
+    }
     const parsed = contactSchema.safeParse(values);
     if (!parsed.success) {
       const next: Record<string, string> = {};

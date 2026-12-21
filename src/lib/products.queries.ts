@@ -13,6 +13,7 @@ import {
 
 import {
   mergeCategories,
+  safeImageUrl,
   type CategoryItem,
   type Product,
   type ShowcaseSettings,
@@ -216,11 +217,13 @@ export function filterShowcaseProducts(
   const platform = settings.platform.trim();
   const brandQuery = settings.brand.trim().toLowerCase();
 
+  const validProducts = products.filter((p) => safeImageUrl(p.images[0]) !== null);
+
   // Products marked Trending always appear first in the continuously travelling line.
-  const trending = products.filter((p) => p.is_trending);
+  const trending = validProducts.filter((p) => p.is_trending);
   const seen = new Set(trending.map((p) => p.id));
 
-  const filtered = products.filter((p) => {
+  const filtered = validProducts.filter((p) => {
     if (seen.has(p.id)) return false;
     if (category && p.category !== category) return false;
     if (platform && p.platform !== platform) return false;

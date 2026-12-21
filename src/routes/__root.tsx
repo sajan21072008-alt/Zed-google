@@ -4,6 +4,7 @@ import {
   Link,
   createRootRouteWithContext,
   useRouter,
+  useRouterState,
   HeadContent,
   Scripts,
   type ErrorComponentProps,
@@ -140,6 +141,7 @@ function RootShell({ children }: { children: ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
   const [authState, setAuthState] = useState<AuthState>({ ready: false, user: null });
 
   // The one auth listener of the app: it keeps the header in step with the session and
@@ -173,8 +175,8 @@ function RootComponent() {
   }, [router, queryClient]);
 
   useEffect(() => {
-    const pathname = window.location.pathname;
-    if (pathname.startsWith("/admin") || pathname.startsWith("/auth")) return;
+    const currentPath = window.location.pathname;
+    if (currentPath.startsWith("/admin") || currentPath.startsWith("/auth")) return;
     void recordSiteVisit();
   }, []);
 
@@ -185,7 +187,9 @@ function RootComponent() {
           <SiteHeader />
           <main className="flex-1">
             {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-            <Outlet />
+            <div key={pathname} className="animate-page-in">
+              <Outlet />
+            </div>
           </main>
           <SiteFooter />
         </div>

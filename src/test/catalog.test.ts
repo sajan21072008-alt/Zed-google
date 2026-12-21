@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { buyLabel, discountPercent, formatPrice, productInputSchema } from "@/lib/catalog";
+import {
+  buyLabel,
+  discountPercent,
+  formatPrice,
+  productInputSchema,
+  safeHref,
+  safeImageUrl,
+} from "@/lib/catalog";
 
 const valid = {
   name: "Wireless Headphones",
@@ -50,5 +57,27 @@ describe("adding a product", () => {
 
   it("needs at least one image", () => {
     expect(productInputSchema.safeParse({ ...valid, images: [] }).success).toBe(false);
+  });
+});
+
+describe("safe URL and image validation", () => {
+  it("allows valid external links and rejects unsafe schemes or embedded credentials", () => {
+    expect(safeHref("https://www.amazon.in/dp/B0EXAMPLE")).toBe("https://www.amazon.in/dp/B0EXAMPLE");
+    expect(safeHref("javascript:alert(1)")).toBeNull();
+    expect(safeHref("data:text/html,<script>alert(1)</script>")).toBeNull();
+    expect(safeHref("https://user:pass@evil.example/item")).toBeNull();
+    expect(safeHref('https://example.com/"onclick=alert(1)')).toBeNull();
+  });
+
+  it("allows https images and flat /images/ assets while blocking traversal and data URLs", () => {
+    expect(safeImageUrl("https://cdn.example.com/photo.jpg")).toBe(
+      "https://cdn.example.com/photo.jpg",
+    );
+    expect(safeImageUrl("/images/demo-headphones.jpg")).toBe("/images/demo-headphones.jpg");
+    expect(safeImageUrl("/images/../secret.jpg")).toBeNull();
+    expect(safeImageUrl("/images/sub/photo.jpg")).toBeNull();
+    expect(safeImageUrl("http://insecure.example.com/photo.jpg")).toBeNull();
+    expect(safeImageUrl("javascript:alert(1)")).toBeNull();
+    expect(safeImageUrl("data:image/svg+xml,<svg onload=alert(1)>")).toBeNull();
   });
 });

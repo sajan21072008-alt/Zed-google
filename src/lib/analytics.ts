@@ -16,6 +16,10 @@ import { handleFirestoreError, OperationType } from "@/lib/firestore-errors";
 
 const ANALYTICS_COLLECTION = "analytics_daily";
 const VISIT_SESSION_KEY = "zed_visit_date";
+const CLICK_SESSION_PREFIX = "zed_click_";
+const DATE_KEY_REGEX = /^(202[5-9]|20[3-9][0-9])-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/;
+
+let visitInFlight = false;
 
 export interface DailyAnalytics {
   date: string;
@@ -29,11 +33,12 @@ export function todayDateKey(date = new Date()): string {
 
 /** Records one storefront visit per browser tab session per UTC day. */
 export async function recordSiteVisit(): Promise<void> {
-  if (typeof window === "undefined") return;
+  if (typeof window === "undefined" || visitInFlight) return;
   const dateKey = todayDateKey();
+  if (!DATE_KEY_REGEX.test(dateKey)) return;
   try {
     if (window.sessionStorage.getItem(VISIT_SESSION_KEY) === dateKey) return;
-    window.sessionStorage.setItem(VISIT_SESSION_KEY, dateKey);
+    visitInFlight = true;
     await setDoc(
       doc(db, ANALYTICS_COLLECTION, dateKey),
       {
@@ -44,16 +49,24 @@ export async function recordSiteVisit(): Promise<void> {
       },
       { merge: true },
     );
+    window.sessionStorage.setItem(VISIT_SESSION_KEY, dateKey);
   } catch {
     // Analytics must never interrupt shopping.
+  } finally {
+    visitInFlight = false;
   }
 }
 
-/** Records one outbound affiliate Buy button click for today. */
-export async function recordBuyClick(): Promise<void> {
+/** Records one outbound affiliate Buy button click per product per session day. */
+export async function recordBuyClick(productId?: string): Promise<void> {
   if (typeof window === "undefined") return;
   const dateKey = todayDateKey();
+  if (!DATE_KEY_REGEX.test(dateKey)) return;
+  const safeId = productId ? productId.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 64) : "general";
+  const storageKey = `${CLICK_SESSION_PREFIX}${dateKey}_${safeId}`;
   try {
+    if (window.sessionStorage.getItem(storageKey) === "1") return;
+    window.sessionStorage.setItem(storageKey, "1");
     await setDoc(
       doc(db, ANALYTICS_COLLECTION, dateKey),
       {
@@ -65,7 +78,11 @@ export async function recordBuyClick(): Promise<void> {
       { merge: true },
     );
   } catch {
-    // Analytics must never block the outbound link.
+    try {
+      window.sessionStorage.removeItem(storageKey);
+    } catch {
+      // Ignore storage errors.
+    }
   }
 }
 

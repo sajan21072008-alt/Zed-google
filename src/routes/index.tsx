@@ -177,6 +177,11 @@ function ShopPage() {
     });
   }
 
+  // Sync input when URL search changes externally (e.g., clicking Logo or Clear filters).
+  useEffect(() => {
+    setText(search.q ?? "");
+  }, [search.q]);
+
   // Typing updates the filter after a short pause, so each keystroke does not reload the list.
   useEffect(() => {
     if (text.trim() === (search.q ?? "")) return;

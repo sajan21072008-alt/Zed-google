@@ -2,7 +2,13 @@ import { Link } from "@tanstack/react-router";
 
 import { BuyButton } from "@/components/buy-button";
 import { PlatformBadge } from "@/components/platform-badge";
-import { categoryLabel, formatPrice, type CategoryItem, type Product } from "@/lib/catalog";
+import {
+  categoryLabel,
+  formatPrice,
+  safeImageUrl,
+  type CategoryItem,
+  type Product,
+} from "@/lib/catalog";
 
 export function ProductCard({
   product,
@@ -13,9 +19,9 @@ export function ProductCard({
   priority?: boolean;
   categories?: readonly CategoryItem[] | undefined;
 }) {
-  const image = product.images[0];
+  const image = safeImageUrl(product.images[0]);
   return (
-    <article className="group flex flex-col overflow-hidden rounded-3xl border bg-card shadow-card transition duration-300 hover:-translate-y-1 hover:shadow-glow">
+    <article className="group flex flex-col overflow-hidden rounded-3xl border bg-card shadow-card transition duration-300 hover:-translate-y-1 hover:shadow-glow active:scale-[0.99]">
       <Link
         to="/product/$productId"
         params={{ productId: product.id }}
