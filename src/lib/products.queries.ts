@@ -14,6 +14,7 @@ import {
 import {
   isCategorySlug,
   isPlatform,
+  matchesPriceRange,
   mergeCategories,
   safeImageUrl,
   type CategoryItem,
@@ -21,7 +22,7 @@ import {
   type ShowcaseSettings,
 } from "@/lib/catalog";
 import { db } from "@/lib/firebase";
-import { handleFirestoreError, OperationType } from "@/lib/firestore-errors";
+import { handleFirestoreError, OperationType } from "@/lib/firestore-reporting";
 
 export const PAGE_SIZE = 24;
 const PRODUCTS_COLLECTION = "products";
@@ -40,6 +41,7 @@ export interface ProductFilters {
   q?: string;
   category?: string;
   platform?: string;
+  price?: string;
   page?: number;
 }
 
@@ -287,9 +289,10 @@ export function productListQuery(filters: ProductFilters) {
   const qText = filters.q?.trim().toLowerCase() ?? "";
   const category = filters.category ?? "";
   const platform = filters.platform ?? "";
+  const price = filters.price ?? "";
 
   return queryOptions({
-    queryKey: ["products", "list", { q: qText, category, platform, page }],
+    queryKey: ["products", "list", { q: qText, category, platform, price, page }],
     queryFn: async (): Promise<{ items: Product[]; total: number }> => {
       try {
         const firestoreQuery = query(
@@ -304,6 +307,7 @@ export function productListQuery(filters: ProductFilters) {
 
         if (category) items = items.filter((p) => p.category === category);
         if (platform) items = items.filter((p) => p.platform === platform);
+        if (price) items = items.filter((p) => matchesPriceRange(p.price, price));
         if (qText) {
           items = items.filter(
             (p) =>

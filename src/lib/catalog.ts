@@ -77,6 +77,38 @@ export function isPlatform(value: unknown): value is PlatformValue {
   return PLATFORMS.some((p) => p.value === value);
 }
 
+export const PRICE_RANGES = [
+  { value: "under-500", label: "Under ₹500" },
+  { value: "500-1000", label: "₹500 – ₹1,000" },
+  { value: "1000-2000", label: "₹1,000 – ₹2,000" },
+  { value: "2000-5000", label: "₹2,000 – ₹5,000" },
+  { value: "above-5000", label: "Above ₹5,000" },
+] as const;
+
+export type PriceRangeValue = (typeof PRICE_RANGES)[number]["value"];
+
+export function isPriceRange(value: unknown): value is PriceRangeValue {
+  return PRICE_RANGES.some((r) => r.value === value);
+}
+
+export function matchesPriceRange(price: number, range: string): boolean {
+  if (!Number.isFinite(price) || price < 0) return false;
+  switch (range) {
+    case "under-500":
+      return price < 500;
+    case "500-1000":
+      return price >= 500 && price <= 1000;
+    case "1000-2000":
+      return price > 1000 && price <= 2000;
+    case "2000-5000":
+      return price > 2000 && price <= 5000;
+    case "above-5000":
+      return price > 5000;
+    default:
+      return true;
+  }
+}
+
 export function slugifyCategory(label: string): string {
   return label
     .trim()

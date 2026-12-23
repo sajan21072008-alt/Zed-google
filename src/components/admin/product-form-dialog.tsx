@@ -29,7 +29,7 @@ import {
 } from "@/lib/catalog";
 import { db } from "@/lib/firebase";
 import { ImageUploadError, uploadProductImageToFirestore } from "@/lib/firestore-images";
-import { handleFirestoreError, OperationType } from "@/lib/firestore-errors";
+import { handleFirestoreError, OperationType } from "@/lib/firestore-reporting";
 import { categoriesQuery } from "@/lib/products.queries";
 
 interface FormValues {

@@ -12,7 +12,7 @@ import {
 } from "firebase/firestore";
 
 import { db } from "@/lib/firebase";
-import { handleFirestoreError, OperationType } from "@/lib/firestore-errors";
+import { handleFirestoreError, OperationType } from "@/lib/firestore-reporting";
 
 const ANALYTICS_COLLECTION = "analytics_daily";
 const VISIT_SESSION_KEY = "zed_visit_date";

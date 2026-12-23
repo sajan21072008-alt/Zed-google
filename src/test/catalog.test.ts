@@ -4,6 +4,8 @@ import {
   buyLabel,
   discountPercent,
   formatPrice,
+  isPriceRange,
+  matchesPriceRange,
   productInputSchema,
   safeHref,
   safeImageUrl,
@@ -39,6 +41,18 @@ describe("prices", () => {
     expect(discountPercent(2499, 4999)).toBe(50);
     expect(discountPercent(999, 999)).toBeNull();
     expect(discountPercent(999, null)).toBeNull();
+  });
+
+  it("matches continuous price ranges cleanly across boundaries", () => {
+    expect(isPriceRange("under-500")).toBe(true);
+    expect(isPriceRange("invalid")).toBe(false);
+    expect(matchesPriceRange(499.5, "under-500")).toBe(true);
+    expect(matchesPriceRange(500, "under-500")).toBe(false);
+    expect(matchesPriceRange(500, "500-1000")).toBe(true);
+    expect(matchesPriceRange(1000, "500-1000")).toBe(true);
+    expect(matchesPriceRange(1000.5, "1000-2000")).toBe(true);
+    expect(matchesPriceRange(2500, "2000-5000")).toBe(true);
+    expect(matchesPriceRange(5001, "above-5000")).toBe(true);
   });
 });
 

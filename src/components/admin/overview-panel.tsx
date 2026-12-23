@@ -14,7 +14,7 @@ import {
   MAX_FIRESTORE_STORAGE_BYTES,
   type FirestoreStorageUsage,
 } from "@/lib/firestore-images";
-import { handleFirestoreError, OperationType } from "@/lib/firestore-errors";
+import { handleFirestoreError, OperationType } from "@/lib/firestore-reporting";
 
 function formatShortDay(dateKey: string): string {
   const [y, m, d] = dateKey.split("-").map(Number);

@@ -40,7 +40,11 @@ export function SiteHeader() {
             <Link to="/admin" className={navLink}>
               Admin
             </Link>
-          ) : null}
+          ) : (
+            <Link to="/about" className={navLink}>
+              About
+            </Link>
+          )}
           {!user ? (
             <Link
               to="/auth"

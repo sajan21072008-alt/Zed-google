@@ -9,7 +9,7 @@ import {
   Scripts,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
@@ -143,6 +143,7 @@ function RootComponent() {
   const router = useRouter();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const [authState, setAuthState] = useState<AuthState>({ ready: false, user: null });
+  const prevAuthKeyRef = useRef<string | null>(null);
 
   // The one auth listener of the app: it keeps the header in step with the session and
   // refreshes pages only when the signed-in person changes.
@@ -157,6 +158,10 @@ function RootComponent() {
             photoURL: firebaseUser.photoURL,
           }
         : null;
+      const nextKey = next ? `${next.id}:${next.email}:${String(next.emailVerified)}` : "";
+      const prevKey = prevAuthKeyRef.current;
+      prevAuthKeyRef.current = nextKey;
+
       setAuthState((prev) => {
         if (
           prev.ready &&
@@ -168,8 +173,12 @@ function RootComponent() {
         }
         return { ready: true, user: next };
       });
-      void router.invalidate();
-      if (next) void queryClient.invalidateQueries();
+
+      const identityChanged = prevKey === null ? next !== null : prevKey !== nextKey;
+      if (identityChanged) {
+        void router.invalidate();
+        if (next) void queryClient.invalidateQueries();
+      }
     });
     return () => unsubscribe();
   }, [router, queryClient]);

@@ -65,7 +65,7 @@ import {
 } from "@/lib/catalog";
 import { DEMO_PRODUCTS } from "@/lib/demo-products";
 import { db, isBootstrappedAdminEmail } from "@/lib/firebase";
-import { handleFirestoreError, OperationType } from "@/lib/firestore-errors";
+import { handleFirestoreError, OperationType } from "@/lib/firestore-reporting";
 import { deleteFirestoreImagesByUrls } from "@/lib/firestore-images";
 import {
   categoriesQuery,

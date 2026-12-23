@@ -10,7 +10,7 @@ import {
 } from "firebase/firestore";
 
 import { auth, db } from "./firebase";
-import { handleFirestoreError, OperationType } from "./firestore-errors";
+import { handleFirestoreError, OperationType } from "./firestore-reporting";
 
 export const PUBLIC_FB_IMAGE_PREFIX = "/api/public/fb-image/";
 export const MAX_RAW_IMAGE_BYTES = 5 * 1024 * 1024; // 5 MB raw upload check
