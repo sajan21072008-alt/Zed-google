@@ -1,12 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
+import { collection, getCountFromServer } from "firebase/firestore";
 import { Eye, HardDrive, MessageSquare, MousePointerClick, Package } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 import { PlatformBadge } from "@/components/platform-badge";
 import { buildLast7Days, dailyAnalyticsQuery, todayDateKey } from "@/lib/analytics";
-import { CATEGORIES, PLATFORMS } from "@/lib/catalog";
-import { categoriesQuery, productListQuery } from "@/lib/products.queries";
-import { collection, getCountFromServer } from "firebase/firestore";
+import { PLATFORMS } from "@/lib/catalog";
 import { db } from "@/lib/firebase";
 import {
   formatStorageBytes,
@@ -15,6 +14,7 @@ import {
   type FirestoreStorageUsage,
 } from "@/lib/firestore-images";
 import { handleFirestoreError, OperationType } from "@/lib/firestore-reporting";
+import { categoriesQuery, productListQuery } from "@/lib/products.queries";
 
 function formatShortDay(dateKey: string): string {
   const [y, m, d] = dateKey.split("-").map(Number);
@@ -38,15 +38,17 @@ function StatCard({
   icon: typeof Eye;
 }) {
   return (
-    <div className="rounded-2xl border bg-card p-3.5 shadow-card sm:rounded-3xl sm:p-5">
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-xs font-medium text-muted-foreground sm:text-sm">{label}</p>
-        <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-accent text-accent-foreground sm:size-9 sm:rounded-2xl">
-          <Icon className="size-4" aria-hidden="true" />
-        </span>
+    <div className="rounded-2xl border bg-card p-5 transition-colors hover:border-foreground/15 sm:p-6">
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-xs font-medium tracking-wide text-muted-foreground sm:text-sm">
+          {label}
+        </p>
+        <Icon className="size-4 shrink-0 text-muted-foreground/70" aria-hidden="true" />
       </div>
-      <p className="mt-2 font-display text-2xl font-extrabold tracking-tight sm:mt-3 sm:text-3xl">{value}</p>
-      <p className="mt-0.5 text-[11px] text-muted-foreground sm:mt-1 sm:text-xs">{sublabel}</p>
+      <p className="mt-4 font-display text-3xl font-semibold tracking-tight tabular-nums sm:text-4xl">
+        {value}
+      </p>
+      <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{sublabel}</p>
     </div>
   );
 }
@@ -86,53 +88,84 @@ export function OverviewPanel() {
   }));
 
   const productItems = products.data?.items ?? [];
-  const totalProducts = products.data?.total ?? 0;
-  const totalCategories = categories.data?.length ?? CATEGORIES.length;
-  const totalMessages = messageCount.data ?? 0;
+  const totalProducts = products.data?.total;
+  const totalCategories = categories.data?.length;
+  const totalMessages = messageCount.data;
+  const isPlatformSampled =
+    typeof totalProducts === "number" && totalProducts > productItems.length;
 
+  const platformDenominator = productItems.length;
   const platformCounts = PLATFORMS.map((p) => ({
     value: p.value,
     label: p.label,
     count: productItems.filter((item) => item.platform === p.value).length,
   }));
 
+  const catalogValue = products.isError
+    ? "—"
+    : typeof totalProducts === "number"
+      ? totalProducts.toLocaleString("en-IN")
+      : "…";
+
+  const catalogSublabel = products.isError
+    ? "Could not load catalog count"
+    : [
+        categories.isError
+          ? "categories unavailable"
+          : typeof totalCategories === "number"
+            ? `${totalCategories} categories`
+            : "… categories",
+        messageCount.isError
+          ? "messages unavailable"
+          : typeof totalMessages === "number"
+            ? `${totalMessages} ${totalMessages === 1 ? "message" : "messages"}`
+            : "… messages",
+      ].join(" · ");
+
   if (analytics.isPending) {
-    return <p className="py-12 text-center text-muted-foreground">Loading website overview…</p>;
+    return (
+      <div className="py-16 text-center text-sm text-muted-foreground">
+        Loading website overview…
+      </div>
+    );
   }
 
   if (analytics.isError) {
     return (
-      <p className="py-12 text-center text-muted-foreground">
-        We couldn't load the website overview. Refresh to try again.
-      </p>
+      <div className="rounded-2xl border border-dashed px-6 py-16 text-center">
+        <p className="text-sm font-medium text-foreground">Couldn't load the website overview</p>
+        <p className="mt-1.5 text-sm text-muted-foreground">
+          Please refresh the page to try again.
+        </p>
+      </div>
     );
   }
 
   return (
-    <div className="space-y-3">
-      <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
+    <div className="space-y-8">
+      <div className="grid grid-cols-2 gap-4 sm:gap-5 lg:grid-cols-4">
         <StatCard
           label="Visits today"
           value={visitsToday.toLocaleString("en-IN")}
-          sublabel="Unique browser sessions today"
+          sublabel="Unique sessions today"
           icon={Eye}
         />
         <StatCard
           label="30-day visits"
           value={totalVisits.toLocaleString("en-IN")}
-          sublabel={`Across the last ${rows.length || 1} active ${rows.length === 1 ? "day" : "days"}`}
+          sublabel={`Across ${rows.length || 1} active ${rows.length === 1 ? "day" : "days"}`}
           icon={Eye}
         />
         <StatCard
           label="Buy clicks"
           value={totalClicks.toLocaleString("en-IN")}
-          sublabel={`${clickRate}% click-through from visits`}
+          sublabel={`${clickRate}% click-through rate`}
           icon={MousePointerClick}
         />
         <StatCard
           label="Catalog"
-          value={totalProducts.toLocaleString("en-IN")}
-          sublabel={`${totalCategories} categories · ${totalMessages} ${totalMessages === 1 ? "message" : "messages"}`}
+          value={catalogValue}
+          sublabel={catalogSublabel}
           icon={Package}
         />
       </div>
@@ -141,35 +174,39 @@ export function OverviewPanel() {
 
       <section
         aria-labelledby="overview-chart-heading"
-        className="rounded-2xl border bg-card p-4 shadow-card sm:rounded-3xl sm:p-5"
+        className="rounded-2xl border bg-card p-6 sm:p-8"
       >
-        <div className="mb-5 flex flex-wrap items-baseline justify-between gap-2">
+        <div className="mb-8 flex flex-wrap items-baseline justify-between gap-4">
           <div>
-            <h2 id="overview-chart-heading" className="text-lg font-bold">
-              Visits & Buy clicks (last 7 days)
+            <h2
+              id="overview-chart-heading"
+              className="text-lg font-semibold tracking-tight text-foreground"
+            >
+              Visits &amp; Buy clicks
             </h2>
-            <p className="text-xs text-muted-foreground">Tracked live in Firebase Firestore</p>
+            <p className="mt-1 text-xs text-muted-foreground">Last 7 days · live from Firestore</p>
           </div>
-          <div className="flex items-center gap-4 text-xs text-muted-foreground">
-            <span className="inline-flex items-center gap-1.5">
-              <span className="size-2.5 rounded-full bg-primary" aria-hidden="true" />
+          <div className="flex items-center gap-5 text-xs text-muted-foreground">
+            <span className="inline-flex items-center gap-2">
+              <span className="size-2 rounded-full bg-primary" aria-hidden="true" />
               Visits
             </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="size-2.5 rounded-full bg-muted-foreground/50" aria-hidden="true" />
+            <span className="inline-flex items-center gap-2">
+              <span className="size-2 rounded-full bg-muted-foreground/45" aria-hidden="true" />
               Buy clicks
             </span>
           </div>
         </div>
-        <div className="h-64 w-full">
+        <div className="h-72 w-full">
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={chartData} margin={{ top: 8, right: 8, left: -20, bottom: 0 }}>
+            <BarChart data={chartData} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
               <CartesianGrid strokeDasharray="3 3" vertical={false} className="stroke-border" />
               <XAxis
                 dataKey="day"
                 tickLine={false}
                 axisLine={false}
                 fontSize={12}
+                tickMargin={10}
                 className="fill-muted-foreground"
               />
               <YAxis
@@ -177,83 +214,109 @@ export function OverviewPanel() {
                 tickLine={false}
                 axisLine={false}
                 fontSize={12}
+                tickMargin={8}
                 className="fill-muted-foreground"
               />
               <Tooltip
-                cursor={{ fill: "var(--muted)", opacity: 0.4 }}
+                cursor={{ fill: "var(--muted)", opacity: 0.45 }}
                 contentStyle={{
-                  borderRadius: 16,
+                  borderRadius: 12,
                   border: "1px solid var(--border)",
                   background: "var(--card)",
                   color: "var(--foreground)",
+                  boxShadow: "none",
                 }}
               />
-              <Bar dataKey="Visits" fill="var(--primary)" radius={[8, 8, 0, 0]} maxBarSize={32} />
+              <Bar dataKey="Visits" fill="var(--primary)" radius={[6, 6, 0, 0]} maxBarSize={28} />
               <Bar
                 dataKey="Clicks"
                 fill="var(--muted-foreground)"
-                fillOpacity={0.5}
-                radius={[8, 8, 0, 0]}
-                maxBarSize={32}
+                fillOpacity={0.45}
+                radius={[6, 6, 0, 0]}
+                maxBarSize={28}
               />
             </BarChart>
           </ResponsiveContainer>
         </div>
       </section>
 
-      <div className="grid gap-2.5 sm:gap-3 md:grid-cols-2">
+      <div className="grid gap-5 md:grid-cols-2">
         <section
           aria-labelledby="platform-breakdown-heading"
-          className="rounded-2xl border bg-card p-4 shadow-card sm:rounded-3xl sm:p-5"
+          className="rounded-2xl border bg-card p-6 sm:p-7"
         >
-          <h2 id="platform-breakdown-heading" className="text-base font-bold">
-            Products by platform
-          </h2>
-          <ul className="mt-4 space-y-3">
-            {platformCounts.map((p) => {
-              const pct = totalProducts > 0 ? Math.round((p.count / totalProducts) * 100) : 0;
-              return (
-                <li key={p.value} className="space-y-1.5">
-                  <div className="flex items-center justify-between gap-2 text-sm">
-                    <PlatformBadge platform={p.value} className="px-2.5 py-0.5 text-[10px]" />
-                    <span className="font-semibold">
-                      {p.count} <span className="text-xs font-normal text-muted-foreground">({pct}%)</span>
-                    </span>
-                  </div>
-                  <div className="h-2 overflow-hidden rounded-full bg-muted">
-                    <div
-                      className="h-full rounded-full bg-brand-gradient transition-all"
-                      style={{ width: `${pct}%` }}
-                    />
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
+          <div className="flex items-baseline justify-between gap-2">
+            <h2
+              id="platform-breakdown-heading"
+              className="text-base font-semibold tracking-tight"
+            >
+              Products by platform
+            </h2>
+            {isPlatformSampled ? (
+              <span className="text-xs text-muted-foreground">Latest {productItems.length}</span>
+            ) : null}
+          </div>
+          {products.isError ? (
+            <p className="mt-6 text-sm text-destructive">
+              Could not load platform counts right now.
+            </p>
+          ) : (
+            <ul className="mt-6 space-y-5">
+              {platformCounts.map((p) => {
+                const pct =
+                  platformDenominator > 0 ? Math.round((p.count / platformDenominator) * 100) : 0;
+                return (
+                  <li key={p.value} className="space-y-2">
+                    <div className="flex items-center justify-between gap-3 text-sm">
+                      <PlatformBadge platform={p.value} className="px-2.5 py-0.5 text-[10px]" />
+                      <span className="font-medium tabular-nums">
+                        {p.count}{" "}
+                        <span className="text-xs font-normal text-muted-foreground">({pct}%)</span>
+                      </span>
+                    </div>
+                    <div className="h-1.5 overflow-hidden rounded-full bg-muted">
+                      <div
+                        className="h-full rounded-full bg-brand-gradient transition-all"
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </section>
 
         <section
           aria-labelledby="requests-heading"
-          className="flex flex-col justify-between rounded-2xl border bg-card p-4 shadow-card sm:rounded-3xl sm:p-5"
+          className="flex flex-col justify-between gap-6 rounded-2xl border bg-card p-6 sm:p-7"
         >
           <div>
-            <div className="flex items-center gap-2">
-              <MessageSquare className="size-4 text-primary" aria-hidden="true" />
-              <h2 id="requests-heading" className="text-base font-bold">
+            <div className="flex items-center justify-between gap-2">
+              <h2 id="requests-heading" className="text-base font-semibold tracking-tight">
                 Product listing requests
               </h2>
+              <MessageSquare className="size-4 text-muted-foreground/70" aria-hidden="true" />
             </div>
-            <p className="mt-2 font-display text-3xl font-extrabold">
-              {totalMessages.toLocaleString("en-IN")}
-            </p>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {totalMessages === 0
-                ? "Visitor product requests submitted from the Contact form will appear in the Messages tab."
-                : "Open the Messages tab to review and add requested products."}
-            </p>
+            {messageCount.isError ? (
+              <p className="mt-5 text-sm text-destructive">
+                Could not load request count. Open Messages to retry.
+              </p>
+            ) : (
+              <>
+                <p className="mt-4 font-display text-4xl font-semibold tracking-tight tabular-nums">
+                  {typeof totalMessages === "number" ? totalMessages.toLocaleString("en-IN") : "…"}
+                </p>
+                <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                  {totalMessages === 0
+                    ? "Visitor requests submitted from the form will appear in the Messages tab."
+                    : "Review incoming requests in the Messages tab to add new picks."}
+                </p>
+              </>
+            )}
           </div>
-          <p className="mt-4 text-xs text-muted-foreground">
-            Visits count once per browser session per day so refreshes don't inflate numbers.
+          <p className="border-t pt-4 text-xs leading-relaxed text-muted-foreground">
+            Visits count once per browser session each day so refreshes don't inflate totals.
           </p>
         </section>
       </div>
@@ -277,26 +340,24 @@ function StorageUsageCard({
   return (
     <section
       aria-labelledby="storage-usage-heading"
-      className="rounded-2xl border bg-card p-4 shadow-card sm:rounded-3xl sm:p-5"
+      className="rounded-2xl border bg-card p-6 sm:p-7"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-accent text-accent-foreground sm:size-9 sm:rounded-2xl">
-            <HardDrive className="size-4" aria-hidden="true" />
-          </span>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <HardDrive className="size-4 shrink-0 text-muted-foreground/70" aria-hidden="true" />
           <div>
-            <h2 id="storage-usage-heading" className="text-base font-bold">
-              Image storage (Firebase)
+            <h2 id="storage-usage-heading" className="text-base font-semibold tracking-tight">
+              Image storage
             </h2>
-            <p className="text-xs text-muted-foreground">
-              {fileCount} {fileCount === 1 ? "image" : "images"} stored · Auto-compressed on upload
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              {fileCount} {fileCount === 1 ? "image" : "images"} stored · Auto-compressed in Firebase
             </p>
           </div>
         </div>
         {data ? (
-          <p className="font-display text-sm font-bold sm:text-base">
+          <p className="text-sm font-medium tabular-nums">
             {formatStorageBytes(usedBytes)}{" "}
-            <span className="font-sans text-xs font-normal text-muted-foreground">
+            <span className="font-normal text-muted-foreground">
               / {formatStorageBytes(limitBytes)} ({pct}%)
             </span>
           </p>
@@ -304,15 +365,15 @@ function StorageUsageCard({
       </div>
 
       {query.isPending ? (
-        <p className="mt-3 text-xs text-muted-foreground">Checking Firebase storage usage…</p>
+        <p className="mt-5 text-xs text-muted-foreground">Checking storage usage…</p>
       ) : query.isError ? (
-        <p className="mt-3 text-xs text-destructive">
-          Could not load Firebase storage usage right now. Refresh to try again.
+        <p className="mt-5 text-xs text-destructive">
+          Could not load storage usage right now. Refresh to try again.
         </p>
       ) : (
-        <div className="mt-3 space-y-1.5">
+        <div className="mt-5 space-y-2.5">
           <div
-            className="h-2.5 overflow-hidden rounded-full bg-muted"
+            className="h-1.5 overflow-hidden rounded-full bg-muted"
             role="progressbar"
             aria-valuenow={pct}
             aria-valuemin={0}
@@ -340,8 +401,8 @@ function StorageUsageCard({
             </p>
           ) : (
             <p className="text-xs text-muted-foreground">
-              {formatStorageBytes(Math.max(0, limitBytes - usedBytes))} remaining of 1 GB limit · Max
-              5 MB raw photo before compression.
+              {formatStorageBytes(Math.max(0, limitBytes - usedBytes))} remaining of 1 GB · Max 5 MB
+              per raw photo before compression.
             </p>
           )}
         </div>

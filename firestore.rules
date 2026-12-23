@@ -88,8 +88,8 @@ service cloud.firestore {
         && isValidSlug(data.category)
         && data.platform is string && data.platform in ['amazon', 'flipkart', 'meesho']
         && data.affiliate_url is string && data.affiliate_url.size() >= 8 && data.affiliate_url.size() <= 2000
-        && data.affiliate_url.matches('^https?://[^\\s"\'<>]+$')
-        && !data.affiliate_url.matches('^https?://[^/?#]*@.*')
+        && data.affiliate_url.matches('^https://[^\\s"\'<>]+$')
+        && !data.affiliate_url.matches('^https://[^/?#]*@.*')
         && data.is_featured is bool
         && data.is_trending is bool
         && data.created_at is timestamp
@@ -106,8 +106,8 @@ service cloud.firestore {
 
     function isValidContactMessage(data) {
       return isNonBlankString(data.name, 1, 100)
-        && data.email is string && data.email.size() >= 3 && data.email.size() <= 255
-        && data.email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$')
+        && data.email is string && data.email.size() >= 5 && data.email.size() <= 255
+        && data.email.matches('^[^\\s@"\'<>,;]+@[^\\s@"\'<>,;]+\\.[^\\s@"\'<>,;]{2,}$')
         && isNonBlankString(data.message, 1, 2000)
         && data.created_at is timestamp;
     }
@@ -134,6 +134,8 @@ service cloud.firestore {
       return data.mimeType is string && data.mimeType in ['image/webp', 'image/jpeg', 'image/png']
         && data.dataBase64 is string && data.dataBase64.size() >= 16 && data.dataBase64.size() <= 750000
         && data.sizeBytes is int && data.sizeBytes >= 1 && data.sizeBytes <= 600000
+        && data.sizeBytes * 4 <= data.dataBase64.size() * 3 + 4
+        && data.dataBase64.size() * 3 <= data.sizeBytes * 4 + 12
         && (!('width' in data) || (data.width is int && data.width >= 1 && data.width <= 2000))
         && (!('height' in data) || (data.height is int && data.height >= 1 && data.height <= 2000))
         && data.created_at is timestamp;
@@ -180,9 +182,9 @@ service cloud.firestore {
         && incoming().updated_at == request.time
         && isAdmin();
 
-      allow update: if isValidProduct(incoming())
-        && isSignedIn()
+      allow update: if isSignedIn()
         && isValidId(productId)
+        && isValidProduct(incoming())
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'name',
           'description',
@@ -257,9 +259,9 @@ service cloud.firestore {
         && incoming().granted_at == request.time
         && isAdmin();
 
-      allow update: if isValidAdminRole(incoming())
-        && isSignedIn()
+      allow update: if isSignedIn()
         && isValidId(userId)
+        && isValidAdminRole(incoming())
         && incoming().diff(existing()).affectedKeys().hasOnly(['email'])
         && incoming().granted_at == existing().granted_at
         && isAdmin();
@@ -306,11 +308,17 @@ service cloud.firestore {
       allow delete: if isSignedIn() && (settingId == 'showcase' || settingId == 'demo_seed') && isAdmin();
     }
 
+    function isRecentDateKey(dateKey) {
+      return isValidDateKey(dateKey)
+        && timestamp.date(int(dateKey[0:4]), int(dateKey[5:7]), int(dateKey[8:10])) >= request.time.date() - duration.value(1, 'd')
+        && timestamp.date(int(dateKey[0:4]), int(dateKey[5:7]), int(dateKey[8:10])) <= request.time.date() + duration.value(1, 'd');
+    }
+
     match /analytics_daily/{dateKey} {
       allow get: if isSignedIn() && isValidDateKey(dateKey) && isAdmin();
       allow list: if isSignedIn() && isAdmin();
 
-      allow create: if isValidDateKey(dateKey)
+      allow create: if isRecentDateKey(dateKey)
         && incoming().keys().hasAll(['date', 'visits', 'clicks', 'updated_at'])
         && incoming().keys().hasOnly(['date', 'visits', 'clicks', 'updated_at'])
         && incoming().date == dateKey
@@ -322,7 +330,7 @@ service cloud.firestore {
         )
         && incoming().updated_at == request.time;
 
-      allow update: if isValidDateKey(dateKey)
+      allow update: if isRecentDateKey(dateKey)
         && incoming().keys().hasAll(['date', 'visits', 'clicks', 'updated_at'])
         && incoming().keys().hasOnly(['date', 'visits', 'clicks', 'updated_at'])
         && incoming().date == existing().date

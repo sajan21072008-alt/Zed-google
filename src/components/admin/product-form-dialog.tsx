@@ -250,12 +250,12 @@ export function ProductFormDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[92vh] overflow-y-auto rounded-3xl sm:max-w-xl">
+      <DialogContent className="max-h-[92vh] overflow-y-auto rounded-2xl p-6 sm:max-w-xl sm:p-8">
         <DialogHeader>
           <DialogTitle>{product ? "Edit product" : "Add a product"}</DialogTitle>
           <DialogDescription>It shows on the store as soon as you save.</DialogDescription>
         </DialogHeader>
-        <form onSubmit={handleSubmit} noValidate className="space-y-6">
+        <form onSubmit={handleSubmit} noValidate className="mt-2 space-y-7">
           {/* Step 1: Company */}
           <section aria-labelledby="step-company" className="space-y-2.5">
             <div className="flex items-center gap-2">

@@ -71,12 +71,18 @@ export async function handleFirestoreImageRequest(request: Request): Promise<Res
 
   if (!pathname.startsWith(PUBLIC_FB_IMAGE_PREFIX)) return null;
   if (request.method !== "GET" && request.method !== "HEAD") {
-    return new Response("Method not allowed", { status: 405 });
+    return new Response("Method not allowed", {
+      status: 405,
+      headers: { "cache-control": "no-store" },
+    });
   }
 
   const imageId = pathname.slice(PUBLIC_FB_IMAGE_PREFIX.length);
   if (!SAFE_IMAGE_ID_REGEX.test(imageId)) {
-    return new Response("Not found", { status: 404 });
+    return new Response("Not found", {
+      status: 404,
+      headers: { "cache-control": "no-store" },
+    });
   }
 
   const projectId = encodeURIComponent(firebaseConfig.projectId);
@@ -94,15 +100,32 @@ export async function handleFirestoreImageRequest(request: Request): Promise<Res
     return new Response("Could not load image", { status: 502 });
   }
 
+  const contentLengthHeader = res.headers.get("content-length");
+  if (contentLengthHeader) {
+    const parsedLength = Number(contentLengthHeader);
+    if (Number.isFinite(parsedLength) && parsedLength > 2_000_000) {
+      return new Response("Invalid image data", {
+        status: 502,
+        headers: { "cache-control": "no-store" },
+      });
+    }
+  }
+
   if (!res.ok) {
-    return new Response("Not found", { status: res.status === 404 ? 404 : 502 });
+    return new Response("Not found", {
+      status: res.status === 404 ? 404 : 502,
+      headers: { "cache-control": "no-store" },
+    });
   }
 
   let doc: FirestoreDocResponse;
   try {
     doc = (await res.json()) as FirestoreDocResponse;
   } catch {
-    return new Response("Invalid image data", { status: 502 });
+    return new Response("Invalid image data", {
+      status: 502,
+      headers: { "cache-control": "no-store" },
+    });
   }
 
   const mimeType = doc.fields?.mimeType?.stringValue ?? "";
@@ -113,21 +136,33 @@ export async function handleFirestoreImageRequest(request: Request): Promise<Res
     dataBase64.length > MAX_BASE64_LEN ||
     !STRICT_BASE64_REGEX.test(dataBase64)
   ) {
-    return new Response("Invalid image data", { status: 404 });
+    return new Response("Invalid image data", {
+      status: 404,
+      headers: { "cache-control": "no-store" },
+    });
   }
 
   let bytes: Uint8Array<ArrayBuffer>;
   try {
     bytes = base64ToBytes(dataBase64);
   } catch {
-    return new Response("Invalid image encoding", { status: 502 });
+    return new Response("Invalid image encoding", {
+      status: 502,
+      headers: { "cache-control": "no-store" },
+    });
   }
 
   if (bytes.byteLength < 12 || bytes.byteLength > MAX_BINARY_BYTES) {
-    return new Response("Invalid image data", { status: 404 });
+    return new Response("Invalid image data", {
+      status: 404,
+      headers: { "cache-control": "no-store" },
+    });
   }
   if (!matchesMimeMagicBytes(bytes, mimeType)) {
-    return new Response("Invalid image format", { status: 404 });
+    return new Response("Invalid image format", {
+      status: 404,
+      headers: { "cache-control": "no-store" },
+    });
   }
 
   return new Response(request.method === "HEAD" ? null : bytes, {
@@ -137,6 +172,7 @@ export async function handleFirestoreImageRequest(request: Request): Promise<Res
       "content-length": String(bytes.byteLength),
       "x-content-type-options": "nosniff",
       "cross-origin-resource-policy": "same-origin",
+      "content-security-policy": "default-src 'none'; sandbox",
       "cache-control": "public, max-age=31536000, immutable",
     },
   });

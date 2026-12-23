@@ -208,7 +208,7 @@ export type ShowcaseSettingsInput = z.infer<typeof showcaseSettingsSchema>;
 const LOCAL_DEMO_IMAGE_REGEX = /^\/images\/[a-zA-Z0-9][a-zA-Z0-9._-]*\.(jpg|jpeg|png|webp|avif)$/;
 const FIRESTORE_IMAGE_REGEX = /^\/api\/public\/fb-image\/[a-zA-Z0-9_-]{8,64}$/;
 
-/** Validates external links with URL parsing, rejecting unsafe schemes, credentials, and markup characters. */
+/** Validates external links with URL parsing, allowing only https:// without credentials or markup characters. */
 export function safeHref(value: unknown): string | null {
   if (typeof value !== "string") return null;
   const trimmed = value.trim();
@@ -216,7 +216,7 @@ export function safeHref(value: unknown): string | null {
   if (/[\s"'<>]/.test(trimmed)) return null;
   try {
     const parsed = new URL(trimmed);
-    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return null;
+    if (parsed.protocol !== "https:") return null;
     if (parsed.username || parsed.password) return null;
     if (!parsed.hostname) return null;
     return parsed.toString();

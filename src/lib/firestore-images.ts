@@ -238,8 +238,11 @@ export async function getFirestoreImageStorageUsage(): Promise<FirestoreStorageU
 
 /** Compresses and saves an image inside Firestore `product_images`, enforcing auth and the 1 GB cap. */
 export async function uploadProductImageToFirestore(file: File): Promise<string> {
-  if (!auth.currentUser) {
-    throw new ImageUploadError("AUTH_REQUIRED", "Please sign in again before uploading images.");
+  if (!auth.currentUser || !auth.currentUser.emailVerified) {
+    throw new ImageUploadError(
+      "AUTH_REQUIRED",
+      "Please sign in with a verified account before uploading images.",
+    );
   }
 
   const compressed = await compressImageForFirestore(file);
@@ -266,15 +269,16 @@ export async function uploadProductImageToFirestore(file: File): Promise<string>
   }
 }
 
-/** Best-effort cleanup of Firestore-stored product images when their owning product is removed. */
-export async function deleteFirestoreImagesByUrls(urls: string[]): Promise<void> {
+/** Best-effort cleanup of Firestore-stored product images; returns the count of images that failed to delete. */
+export async function deleteFirestoreImagesByUrls(urls: string[]): Promise<number> {
   const uniqueIds = new Set<string>();
   for (const url of urls) {
     if (typeof url !== "string" || !url.startsWith(PUBLIC_FB_IMAGE_PREFIX)) continue;
     const id = url.slice(PUBLIC_FB_IMAGE_PREFIX.length);
     if (SAFE_IMAGE_ID_REGEX.test(id)) uniqueIds.add(id);
   }
-  await Promise.allSettled(
+  const results = await Promise.allSettled(
     Array.from(uniqueIds, (id) => deleteDoc(doc(db, "product_images", id))),
   );
+  return results.filter((r) => r.status === "rejected").length;
 }

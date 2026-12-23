@@ -1,6 +1,6 @@
 import { getApp, getApps, initializeApp } from "firebase/app";
 import { getAuth, GoogleAuthProvider } from "firebase/auth";
-import { doc, getDocFromServer, getFirestore } from "firebase/firestore";
+import { getFirestore } from "firebase/firestore";
 
 import firebaseConfig from "../../firebase-applet-config.json";
 
@@ -23,18 +23,4 @@ export function isBootstrappedAdminEmail(
     typeof email === "string" &&
     email.toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL.toLowerCase()
   );
-}
-
-async function testConnection() {
-  try {
-    await getDocFromServer(doc(db, "test", "connection"));
-  } catch (error) {
-    if (error instanceof Error && error.message.includes("the client is offline")) {
-      console.error("Please check your Firebase configuration.");
-    }
-  }
-}
-
-if (typeof window !== "undefined") {
-  void testConnection();
 }

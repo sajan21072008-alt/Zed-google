@@ -68,6 +68,9 @@ function withSecurityHeaders(response: Response): Response {
   if (!headers.has("strict-transport-security")) {
     headers.set("strict-transport-security", "max-age=31536000; includeSubDomains");
   }
+  if (!headers.has("content-security-policy")) {
+    headers.set("content-security-policy", "object-src 'none'; base-uri 'self'; form-action 'self'");
+  }
   return new Response(response.body, {
     status: response.status,
     statusText: response.statusText,

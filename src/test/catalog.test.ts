@@ -77,6 +77,7 @@ describe("adding a product", () => {
 describe("safe URL and image validation", () => {
   it("allows valid external links and rejects unsafe schemes or embedded credentials", () => {
     expect(safeHref("https://www.amazon.in/dp/B0EXAMPLE")).toBe("https://www.amazon.in/dp/B0EXAMPLE");
+    expect(safeHref("http://www.amazon.in/dp/B0EXAMPLE")).toBeNull();
     expect(safeHref("javascript:alert(1)")).toBeNull();
     expect(safeHref("data:text/html,<script>alert(1)</script>")).toBeNull();
     expect(safeHref("https://user:pass@evil.example/item")).toBeNull();

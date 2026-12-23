@@ -14,7 +14,7 @@ import {
   updateDoc,
   writeBatch,
 } from "firebase/firestore";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { ExternalLink, Pencil, Plus, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
@@ -65,8 +65,8 @@ import {
 } from "@/lib/catalog";
 import { DEMO_PRODUCTS } from "@/lib/demo-products";
 import { db, isBootstrappedAdminEmail } from "@/lib/firebase";
-import { handleFirestoreError, OperationType } from "@/lib/firestore-reporting";
 import { deleteFirestoreImagesByUrls } from "@/lib/firestore-images";
+import { handleFirestoreError, OperationType } from "@/lib/firestore-reporting";
 import {
   categoriesQuery,
   demoSeedQuery,
@@ -93,6 +93,15 @@ export const Route = createFileRoute("/_authenticated/admin")({
   component: AdminPage,
 });
 
+const tabTriggerClass =
+  "relative shrink-0 rounded-none border-b-2 border-transparent bg-transparent px-0 pb-3 pt-1 text-sm font-medium text-muted-foreground shadow-none transition-colors hover:text-foreground data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:text-foreground data-[state=active]:shadow-none";
+
+function formatMessageDate(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime()) || date.getTime() === 0) return "Date unavailable";
+  return date.toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
+}
+
 function AdminPage() {
   const { userId, userEmail, emailVerified } = Route.useRouteContext();
 
@@ -114,14 +123,19 @@ function AdminPage() {
   });
 
   if (role.isPending) {
-    return <p className="p-16 text-center text-muted-foreground">Loading…</p>;
+    return (
+      <div className="mx-auto max-w-6xl px-5 py-24 text-center text-sm text-muted-foreground">
+        Checking access…
+      </div>
+    );
   }
 
   if (role.isError) {
     return (
-      <p className="p-16 text-center text-muted-foreground">
-        We couldn't check your access. Refresh to try again.
-      </p>
+      <div className="mx-auto max-w-md px-5 py-24 text-center">
+        <p className="font-medium text-foreground">We couldn't check your access</p>
+        <p className="mt-1.5 text-sm text-muted-foreground">Please refresh the page to try again.</p>
+      </div>
     );
   }
 
@@ -130,40 +144,58 @@ function AdminPage() {
   }
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-8 sm:py-10">
-      <h1 className="text-3xl font-extrabold sm:text-4xl">Store admin</h1>
-      <p className="mt-1 text-sm text-muted-foreground">Signed in as {userEmail}</p>
-      <Tabs defaultValue="overview" className="mt-4">
-        <TabsList className="h-auto max-w-full flex-wrap items-center justify-start gap-1 rounded-2xl p-1 sm:rounded-full">
-          <TabsTrigger value="overview" className="rounded-xl px-3 py-1.5 text-xs sm:rounded-full sm:px-4 sm:text-sm">
-            Overview
-          </TabsTrigger>
-          <TabsTrigger value="products" className="rounded-xl px-3 py-1.5 text-xs sm:rounded-full sm:px-4 sm:text-sm">
-            Products
-          </TabsTrigger>
-          <TabsTrigger value="categories" className="rounded-xl px-3 py-1.5 text-xs sm:rounded-full sm:px-4 sm:text-sm">
-            Categories
-          </TabsTrigger>
-          <TabsTrigger value="showcase" className="rounded-xl px-3 py-1.5 text-xs sm:rounded-full sm:px-4 sm:text-sm">
-            Travelling Strip
-          </TabsTrigger>
-          <TabsTrigger value="messages" className="rounded-xl px-3 py-1.5 text-xs sm:rounded-full sm:px-4 sm:text-sm">
-            Messages
-          </TabsTrigger>
-        </TabsList>
-        <TabsContent value="overview" className="animate-page-in mt-3">
+    <div className="mx-auto max-w-6xl px-5 py-10 sm:px-8 sm:py-14">
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div className="min-w-0">
+          <p className="text-xs font-medium uppercase tracking-widest text-muted-foreground">
+            Zed Store
+          </p>
+          <h1 className="mt-1.5 text-2xl font-semibold tracking-tight sm:text-3xl">
+            Admin dashboard
+          </h1>
+          <p className="mt-1.5 truncate text-sm text-muted-foreground">{userEmail}</p>
+        </div>
+        <Button asChild variant="outline" size="sm" className="shrink-0 rounded-full">
+          <Link to="/">
+            View store <ExternalLink className="size-3.5" aria-hidden="true" />
+          </Link>
+        </Button>
+      </header>
+
+      <Tabs defaultValue="overview" className="mt-10">
+        <div className="overflow-x-auto border-b [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <TabsList className="h-auto w-max min-w-full justify-start gap-6 rounded-none bg-transparent p-0 sm:gap-8">
+            <TabsTrigger value="overview" className={tabTriggerClass}>
+              Overview
+            </TabsTrigger>
+            <TabsTrigger value="products" className={tabTriggerClass}>
+              Products
+            </TabsTrigger>
+            <TabsTrigger value="categories" className={tabTriggerClass}>
+              Categories
+            </TabsTrigger>
+            <TabsTrigger value="showcase" className={tabTriggerClass}>
+              Travelling Strip
+            </TabsTrigger>
+            <TabsTrigger value="messages" className={tabTriggerClass}>
+              Messages
+            </TabsTrigger>
+          </TabsList>
+        </div>
+
+        <TabsContent value="overview" className="animate-page-in mt-8 focus-visible:outline-hidden">
           <OverviewPanel />
         </TabsContent>
-        <TabsContent value="products" className="animate-page-in mt-3">
+        <TabsContent value="products" className="animate-page-in mt-8 focus-visible:outline-hidden">
           <ProductsPanel />
         </TabsContent>
-        <TabsContent value="categories" className="animate-page-in mt-3">
+        <TabsContent value="categories" className="animate-page-in mt-8 focus-visible:outline-hidden">
           <CategoriesPanel />
         </TabsContent>
-        <TabsContent value="showcase" className="animate-page-in mt-3">
+        <TabsContent value="showcase" className="animate-page-in mt-8 focus-visible:outline-hidden">
           <ShowcasePanel />
         </TabsContent>
-        <TabsContent value="messages" className="animate-page-in mt-3">
+        <TabsContent value="messages" className="animate-page-in mt-8 focus-visible:outline-hidden">
           <MessagesPanel />
         </TabsContent>
       </Tabs>
@@ -214,21 +246,30 @@ function ProductsPanel() {
   });
 
   const remove = useMutation({
-    mutationFn: async (product: Product) => {
+    mutationFn: async (product: Product): Promise<{ failedImages: number }> => {
       const path = `products/${product.id}`;
       try {
         await deleteDoc(doc(db, "products", product.id));
       } catch (error) {
         handleFirestoreError(error, OperationType.DELETE, path);
       }
-      await deleteFirestoreImagesByUrls(product.images);
+      try {
+        const failedImages = await deleteFirestoreImagesByUrls(product.images);
+        return { failedImages };
+      } catch {
+        return { failedImages: product.images.length };
+      }
     },
-    onSuccess: async () => {
+    onSuccess: async ({ failedImages }) => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["products"] }),
         queryClient.invalidateQueries({ queryKey: ["storage-usage"] }),
       ]);
-      toast.success("Product removed");
+      if (failedImages > 0) {
+        toast.warning("Product removed, though some stored images could not be cleaned up.");
+      } else {
+        toast.success("Product removed");
+      }
     },
     onError: () => toast.error("The product wasn't removed. Please try again."),
   });
@@ -247,12 +288,12 @@ function ProductsPanel() {
   }, [list.isSuccess, demoSeed.isSuccess, demoSeed.data, total, seedDemo]);
 
   return (
-    <div>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-muted-foreground">
-          {total} {total === 1 ? "product" : "products"} on the store
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <p className="text-sm text-muted-foreground tabular-nums">
+          {total} {total === 1 ? "product" : "products"} in catalog
         </p>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2.5">
           {total === 0 ? (
             <Button
               variant="outline"
@@ -264,7 +305,7 @@ function ProductsPanel() {
             </Button>
           ) : null}
           <Button
-            className="rounded-full bg-brand-gradient text-on-brand shadow-glow hover:brightness-110"
+            className="rounded-full bg-brand-gradient text-on-brand hover:brightness-110"
             onClick={() => {
               setEditing(null);
               setFormOpen(true);
@@ -276,92 +317,99 @@ function ProductsPanel() {
       </div>
 
       {list.isPending ? (
-        <p className="py-12 text-center text-muted-foreground">Loading products…</p>
+        <p className="py-16 text-center text-sm text-muted-foreground">Loading products…</p>
       ) : list.isError ? (
-        <p className="py-12 text-center text-muted-foreground">
-          We couldn't load the products. Refresh to try again.
-        </p>
+        <div className="rounded-2xl border border-dashed px-6 py-16 text-center">
+          <p className="text-sm font-medium text-foreground">We couldn't load the products</p>
+          <p className="mt-1.5 text-sm text-muted-foreground">Refresh the page to try again.</p>
+        </div>
       ) : items.length === 0 ? (
-        <div className="mt-6 rounded-3xl border border-dashed p-12 text-center">
-          <p className="font-semibold">No products yet</p>
-          <p className="mt-1 text-sm text-muted-foreground">
+        <div className="rounded-2xl border border-dashed px-6 py-16 text-center">
+          <p className="font-medium">No products yet</p>
+          <p className="mt-1.5 text-sm text-muted-foreground">
             Add your first product to show it on the store.
           </p>
         </div>
       ) : (
-        <ul className="mt-5 space-y-3">
-          {items.map((p) => (
-            <li
-              key={p.id}
-              className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-3xl border bg-card p-3 shadow-card"
-            >
-              {safeImageUrl(p.images[0]) ? (
-                <img
-                  src={safeImageUrl(p.images[0]) ?? undefined}
-                  alt=""
-                  loading="lazy"
-                  className="size-16 shrink-0 rounded-2xl bg-muted object-cover"
-                />
-              ) : (
-                <div className="size-16 shrink-0 rounded-2xl bg-muted" aria-hidden="true" />
-              )}
-              <div className="min-w-0">
-                <Link
-                  to="/product/$productId"
-                  params={{ productId: p.id }}
-                  className="block truncate font-semibold hover:text-primary"
-                >
-                  {p.name}
-                </Link>
-                <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-                  <PlatformBadge platform={p.platform} className="px-2 py-0.5 text-[10px]" />
-                  <span>{categoryLabel(p.category, categories)}</span>
-                  {p.brand ? <span>· {p.brand}</span> : null}
-                  {p.niche ? <span>· {p.niche}</span> : null}
-                  <span className="font-semibold text-foreground">{formatPrice(p.price)}</span>
-                  {p.is_featured ? (
-                    <span className="rounded-full bg-accent px-2 py-0.5 text-accent-foreground">
-                      Featured
+        <ul className="space-y-3.5">
+          {items.map((p) => {
+            const thumb = safeImageUrl(p.images[0]);
+            return (
+              <li
+                key={p.id}
+                className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-4 rounded-2xl border bg-card p-4 transition-colors hover:border-foreground/15 sm:gap-5 sm:px-5 sm:py-4"
+              >
+                {thumb ? (
+                  <img
+                    src={thumb}
+                    alt=""
+                    loading="lazy"
+                    className="size-16 shrink-0 rounded-xl bg-muted object-cover"
+                  />
+                ) : (
+                  <div className="size-16 shrink-0 rounded-xl bg-muted" aria-hidden="true" />
+                )}
+                <div className="min-w-0 space-y-1.5">
+                  <Link
+                    to="/product/$productId"
+                    params={{ productId: p.id }}
+                    className="block truncate text-sm font-semibold hover:text-primary sm:text-base"
+                  >
+                    {p.name}
+                  </Link>
+                  <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-xs text-muted-foreground">
+                    <PlatformBadge platform={p.platform} className="px-2 py-0.5 text-[10px]" />
+                    <span>{categoryLabel(p.category, categories)}</span>
+                    {p.brand ? <span>· {p.brand}</span> : null}
+                    {p.niche ? <span>· {p.niche}</span> : null}
+                    <span className="font-semibold text-foreground tabular-nums">
+                      {formatPrice(p.price)}
                     </span>
-                  ) : null}
-                  {p.is_trending ? (
-                    <span className="rounded-full bg-accent px-2 py-0.5 text-accent-foreground">
-                      Trending
-                    </span>
-                  ) : null}
+                    {p.is_featured ? (
+                      <span className="rounded-md bg-muted px-2 py-0.5 text-[11px] font-medium text-foreground">
+                        Featured
+                      </span>
+                    ) : null}
+                    {p.is_trending ? (
+                      <span className="rounded-md bg-accent px-2 py-0.5 text-[11px] font-medium text-accent-foreground">
+                        Trending
+                      </span>
+                    ) : null}
+                  </div>
                 </div>
-              </div>
-              <div className="flex shrink-0 gap-1">
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="rounded-full"
-                  aria-label={`Edit ${p.name}`}
-                  onClick={() => {
-                    setEditing(p);
-                    setFormOpen(true);
-                  }}
-                >
-                  <Pencil />
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="rounded-full text-destructive hover:text-destructive"
-                  aria-label={`Delete ${p.name}`}
-                  onClick={() => setDeleting(p)}
-                >
-                  <Trash2 />
-                </Button>
-              </div>
-            </li>
-          ))}
+                <div className="flex shrink-0 items-center gap-1">
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="size-9 rounded-full"
+                    aria-label={`Edit ${p.name}`}
+                    onClick={() => {
+                      setEditing(p);
+                      setFormOpen(true);
+                    }}
+                  >
+                    <Pencil className="size-4" />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="size-9 rounded-full text-destructive hover:text-destructive"
+                    aria-label={`Delete ${p.name}`}
+                    disabled={remove.isPending}
+                    onClick={() => setDeleting(p)}
+                  >
+                    <Trash2 className="size-4" />
+                  </Button>
+                </div>
+              </li>
+            );
+          })}
         </ul>
       )}
 
       {items.length < total && items.length >= page * PAGE_SIZE ? (
-        <div className="mt-6 text-center">
-          <Button variant="outline" className="rounded-full" onClick={() => setPage((n) => n + 1)}>
+        <div className="pt-2 text-center">
+          <Button variant="outline" className="rounded-full px-6" onClick={() => setPage((n) => n + 1)}>
             Show more
           </Button>
         </div>
@@ -373,7 +421,7 @@ function ProductsPanel() {
         open={deleting !== null}
         onOpenChange={(open) => (open ? undefined : setDeleting(null))}
       >
-        <AlertDialogContent className="rounded-3xl">
+        <AlertDialogContent className="rounded-2xl">
           <AlertDialogHeader>
             <AlertDialogTitle>Remove this product?</AlertDialogTitle>
             <AlertDialogDescription>
@@ -414,9 +462,11 @@ function CategoriesPanel() {
     mutationFn: async (input: { label: string; value: string }) => {
       const path = `categories/${input.value}`;
       const ref = doc(db, "categories", input.value);
+      let isUpdate = false;
       try {
         const existingSnap = await getDoc(ref);
         if (existingSnap.exists()) {
+          isUpdate = true;
           await updateDoc(ref, {
             label: input.label,
             hidden: false,
@@ -432,7 +482,7 @@ function CategoriesPanel() {
           });
         }
       } catch (err) {
-        handleFirestoreError(err, OperationType.CREATE, path);
+        handleFirestoreError(err, isUpdate ? OperationType.UPDATE : OperationType.CREATE, path);
       }
     },
     onSuccess: async () => {
@@ -547,19 +597,18 @@ function CategoriesPanel() {
   const items = categories.data ?? [];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <form
         onSubmit={handleSubmit}
         noValidate
-        className="rounded-3xl border bg-card p-5 shadow-card"
+        className="rounded-2xl border bg-card p-6 sm:p-7"
       >
-        <h2 className="text-lg font-bold">Add a category</h2>
+        <h2 className="text-lg font-semibold tracking-tight">Add a category</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          Create, rename, or delete any category. Changes update the Shop filter row and product
-          form immediately.
+          Changes update the Shop filter row and product form right away.
         </p>
-        <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end">
-          <div className="flex-1 space-y-1.5">
+        <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-end">
+          <div className="flex-1 space-y-2">
             <Label htmlFor="c-label">Category name</Label>
             <Input
               id="c-label"
@@ -575,44 +624,45 @@ function CategoriesPanel() {
           <Button
             type="submit"
             disabled={create.isPending}
-            className="rounded-full bg-brand-gradient text-on-brand shadow-glow hover:brightness-110"
+            className="rounded-full bg-brand-gradient text-on-brand hover:brightness-110"
           >
             <Plus /> {create.isPending ? "Adding…" : "Add category"}
           </Button>
         </div>
         {slugPreview ? (
-          <p className="mt-2 text-xs text-muted-foreground">Filter link slug: {slugPreview}</p>
+          <p className="mt-2.5 text-xs text-muted-foreground">Filter slug: {slugPreview}</p>
         ) : null}
-        {error ? <p className="mt-2 text-sm text-destructive">{error}</p> : null}
+        {error ? <p className="mt-2.5 text-sm text-destructive">{error}</p> : null}
       </form>
 
       {categories.isPending ? (
-        <p className="py-12 text-center text-muted-foreground">Loading categories…</p>
+        <p className="py-16 text-center text-sm text-muted-foreground">Loading categories…</p>
       ) : categories.isError ? (
-        <p className="py-12 text-center text-muted-foreground">
-          We couldn't load the categories. Refresh to try again.
-        </p>
+        <div className="rounded-2xl border border-dashed px-6 py-16 text-center">
+          <p className="text-sm font-medium text-foreground">We couldn't load the categories</p>
+          <p className="mt-1.5 text-sm text-muted-foreground">Refresh the page to try again.</p>
+        </div>
       ) : items.length === 0 ? (
-        <div className="rounded-3xl border border-dashed p-12 text-center">
-          <p className="font-semibold">No categories yet</p>
-          <p className="mt-1 text-sm text-muted-foreground">Add a category above to get started.</p>
+        <div className="rounded-2xl border border-dashed px-6 py-16 text-center">
+          <p className="font-medium">No categories yet</p>
+          <p className="mt-1.5 text-sm text-muted-foreground">Add a category above to get started.</p>
         </div>
       ) : (
-        <ul className="space-y-2.5">
+        <ul className="space-y-3">
           {items.map((c) => (
             <li
               key={c.value}
-              className="flex items-center justify-between gap-3 rounded-2xl border bg-card px-4 py-3 shadow-card"
+              className="flex items-center justify-between gap-4 rounded-2xl border bg-card px-5 py-4 transition-colors hover:border-foreground/15"
             >
               <div className="min-w-0">
-                <p className="truncate font-semibold">{c.label}</p>
-                <p className="text-xs text-muted-foreground">{c.value}</p>
+                <p className="truncate font-medium">{c.label}</p>
+                <p className="mt-0.5 text-xs text-muted-foreground">{c.value}</p>
               </div>
               <div className="flex shrink-0 items-center gap-1">
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="rounded-full"
+                  className="size-9 rounded-full"
                   aria-label={`Edit category ${c.label}`}
                   onClick={() => {
                     setEditing(c);
@@ -620,17 +670,17 @@ function CategoriesPanel() {
                     setEditError(null);
                   }}
                 >
-                  <Pencil />
+                  <Pencil className="size-4" />
                 </Button>
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="rounded-full text-destructive hover:text-destructive"
+                  className="size-9 rounded-full text-destructive hover:text-destructive"
                   aria-label={`Delete category ${c.label}`}
                   disabled={remove.isPending}
                   onClick={() => setDeleting(c)}
                 >
-                  <Trash2 />
+                  <Trash2 className="size-4" />
                 </Button>
               </div>
             </li>
@@ -647,16 +697,16 @@ function CategoriesPanel() {
           }
         }}
       >
-        <DialogContent className="rounded-3xl sm:max-w-md">
+        <DialogContent className="rounded-2xl p-6 sm:max-w-md sm:p-7">
           <DialogHeader>
             <DialogTitle>Edit category</DialogTitle>
             <DialogDescription>
-              Rename "{editing?.label}". The filter link slug stays "{editing?.value}" so existing
+              Rename "{editing?.label}". The filter slug stays "{editing?.value}" so existing
               products stay linked.
             </DialogDescription>
           </DialogHeader>
-          <form onSubmit={handleRenameSubmit} noValidate className="space-y-4">
-            <div className="space-y-1.5">
+          <form onSubmit={handleRenameSubmit} noValidate className="mt-2 space-y-5">
+            <div className="space-y-2">
               <Label htmlFor="c-edit-label">Category name</Label>
               <Input
                 id="c-edit-label"
@@ -681,7 +731,7 @@ function CategoriesPanel() {
               <Button
                 type="submit"
                 disabled={rename.isPending}
-                className="rounded-full bg-brand-gradient text-on-brand shadow-glow hover:brightness-110"
+                className="rounded-full bg-brand-gradient text-on-brand hover:brightness-110"
               >
                 {rename.isPending ? "Saving…" : "Save changes"}
               </Button>
@@ -694,7 +744,7 @@ function CategoriesPanel() {
         open={deleting !== null}
         onOpenChange={(open) => (open ? undefined : setDeleting(null))}
       >
-        <AlertDialogContent className="rounded-3xl">
+        <AlertDialogContent className="rounded-2xl">
           <AlertDialogHeader>
             <AlertDialogTitle>Delete this category?</AlertDialogTitle>
             <AlertDialogDescription>
@@ -785,20 +835,19 @@ function ShowcasePanel() {
     <form
       onSubmit={handleSubmit}
       noValidate
-      className="space-y-5 rounded-3xl border bg-card p-5 shadow-card sm:p-6"
+      className="max-w-3xl space-y-7 rounded-2xl border bg-card p-6 sm:p-8"
     >
       <div>
-        <h2 className="text-lg font-bold">Continuously travelling images strip</h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Products marked <strong>Trending</strong> always appear first in this line. You can also
-          choose a category, platform, or brand to include more products. When none match yet, demo
-          showcase cards are displayed automatically.
+        <h2 className="text-lg font-semibold tracking-tight">Travelling images strip</h2>
+        <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
+          Products marked <strong className="font-medium text-foreground">Trending</strong> always
+          appear first. Filter below to include more products automatically.
         </p>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div className="space-y-1.5">
-          <Label htmlFor="s-category">Category to showcase</Label>
+      <div className="grid gap-5 sm:grid-cols-2">
+        <div className="space-y-2">
+          <Label htmlFor="s-category">Category</Label>
           <Select
             value={category || ALL_VALUE}
             onValueChange={(v) => setCategory(v === ALL_VALUE ? "" : v)}
@@ -817,8 +866,8 @@ function ShowcasePanel() {
           </Select>
         </div>
 
-        <div className="space-y-1.5">
-          <Label htmlFor="s-platform">Platform to showcase</Label>
+        <div className="space-y-2">
+          <Label htmlFor="s-platform">Platform</Label>
           <Select
             value={platform || ALL_VALUE}
             onValueChange={(v) => setPlatform(v === ALL_VALUE ? "" : v)}
@@ -838,7 +887,7 @@ function ShowcasePanel() {
         </div>
       </div>
 
-      <div className="space-y-1.5">
+      <div className="space-y-2">
         <Label htmlFor="s-brand">Brand filter (optional)</Label>
         <Input
           id="s-brand"
@@ -857,10 +906,10 @@ function ShowcasePanel() {
 
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
 
-      <div className="rounded-2xl border border-dashed p-4 text-sm text-muted-foreground">
+      <div className="rounded-xl border border-dashed bg-muted/30 px-4 py-3.5 text-sm text-muted-foreground">
         {previewMatches.length > 0 ? (
           <span>
-            <strong className="text-foreground">{previewMatches.length}</strong>{" "}
+            <strong className="font-medium text-foreground">{previewMatches.length}</strong>{" "}
             {previewMatches.length === 1 ? "product" : "products"} will scroll in the strip:{" "}
             {previewMatches
               .slice(0, 4)
@@ -870,17 +919,17 @@ function ShowcasePanel() {
           </span>
         ) : (
           <span>
-            No live products match these filters yet — the 4 demo showcase cards will scroll until
-            you add matching products.
+            No live products match these filters yet — demo showcase cards will scroll until you
+            add matching products.
           </span>
         )}
       </div>
 
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-3 pt-1">
         <Button
           type="submit"
           disabled={save.isPending || settings.isPending}
-          className="rounded-full bg-brand-gradient text-on-brand shadow-glow hover:brightness-110"
+          className="rounded-full bg-brand-gradient text-on-brand hover:brightness-110"
         >
           {save.isPending ? "Saving…" : "Save strip settings"}
         </Button>
@@ -915,6 +964,8 @@ function mapMessageDoc(id: string, data: Record<string, unknown>): ContactMessag
 
 function MessagesPanel() {
   const queryClient = useQueryClient();
+  const [deleting, setDeleting] = useState<ContactMessage | null>(null);
+
   const messages = useQuery({
     queryKey: ["contact-messages"],
     queryFn: async (): Promise<ContactMessage[]> => {
@@ -942,72 +993,106 @@ function MessagesPanel() {
       }
     },
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ["contact-messages"] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["contact-messages"] }),
+        queryClient.invalidateQueries({ queryKey: ["contact-messages", "count"] }),
+      ]);
       toast.success("Message deleted");
     },
     onError: () => toast.error("The message wasn't deleted. Please try again."),
   });
 
   if (messages.isPending) {
-    return <p className="py-12 text-center text-muted-foreground">Loading messages…</p>;
+    return <p className="py-16 text-center text-sm text-muted-foreground">Loading messages…</p>;
   }
   if (messages.isError) {
     return (
-      <p className="py-12 text-center text-muted-foreground">
-        We couldn't load the messages. Refresh to try again.
-      </p>
+      <div className="rounded-2xl border border-dashed px-6 py-16 text-center">
+        <p className="text-sm font-medium text-foreground">We couldn't load the messages</p>
+        <p className="mt-1.5 text-sm text-muted-foreground">Refresh the page to try again.</p>
+      </div>
     );
   }
   if (messages.data.length === 0) {
     return (
-      <div className="rounded-3xl border border-dashed p-12 text-center">
-        <p className="font-semibold">No messages yet</p>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Messages sent from the contact form show up here.
+      <div className="rounded-2xl border border-dashed px-6 py-16 text-center">
+        <p className="font-medium">No messages yet</p>
+        <p className="mt-1.5 text-sm text-muted-foreground">
+          Requests sent from the form show up here.
         </p>
       </div>
     );
   }
 
   return (
-    <div>
-      <p className="mb-4 text-sm text-muted-foreground">
-        Showing the latest {messages.data.length} messages, newest first.
+    <div className="space-y-6">
+      <p className="text-sm text-muted-foreground tabular-nums">
+        Latest {messages.data.length} {messages.data.length === 1 ? "message" : "messages"}, newest
+        first
       </p>
-      <ul className="space-y-3">
-        {messages.data.map((m) => (
-          <li key={m.id} className="rounded-3xl border bg-card p-4 shadow-card">
-            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
-              <div className="min-w-0">
-                <p className="truncate font-semibold">{m.name}</p>
-                <a
-                  href={`mailto:${encodeURIComponent(m.email)}`}
-                  className="block truncate text-sm text-primary hover:underline"
+      <ul className="space-y-4">
+        {messages.data.map((m) => {
+          const cleanEmail = m.email.replace(/[\r\n]/g, "");
+          return (
+            <li
+              key={m.id}
+              className="rounded-2xl border bg-card p-6 transition-colors hover:border-foreground/15"
+            >
+              <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4">
+                <div className="min-w-0 space-y-1">
+                  <p className="truncate font-semibold">{m.name}</p>
+                  <a
+                    href={`mailto:${encodeURIComponent(cleanEmail)}`}
+                    className="block truncate text-sm text-primary hover:underline"
+                  >
+                    {cleanEmail}
+                  </a>
+                  <p className="text-xs text-muted-foreground">{formatMessageDate(m.created_at)}</p>
+                </div>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="size-9 shrink-0 rounded-full text-destructive hover:text-destructive"
+                  aria-label={`Delete message from ${m.name}`}
+                  disabled={remove.isPending}
+                  onClick={() => setDeleting(m)}
                 >
-                  {m.email}
-                </a>
-                <p className="text-xs text-muted-foreground">
-                  {new Date(m.created_at).toLocaleString("en-IN", {
-                    dateStyle: "medium",
-                    timeStyle: "short",
-                  })}
-                </p>
+                  <Trash2 className="size-4" />
+                </Button>
               </div>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="shrink-0 rounded-full text-destructive hover:text-destructive"
-                aria-label={`Delete message from ${m.name}`}
-                disabled={remove.isPending}
-                onClick={() => remove.mutate(m.id)}
-              >
-                <Trash2 />
-              </Button>
-            </div>
-            <p className="mt-3 whitespace-pre-line text-sm">{m.message}</p>
-          </li>
-        ))}
+              <p className="mt-4 whitespace-pre-line border-t pt-4 text-sm leading-relaxed text-foreground/90">
+                {m.message}
+              </p>
+            </li>
+          );
+        })}
       </ul>
+
+      <AlertDialog
+        open={deleting !== null}
+        onOpenChange={(open) => (open ? undefined : setDeleting(null))}
+      >
+        <AlertDialogContent className="rounded-2xl">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete this message?</AlertDialogTitle>
+            <AlertDialogDescription>
+              The request from "{deleting?.name}" will be permanently removed. This can't be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="rounded-full">Keep it</AlertDialogCancel>
+            <AlertDialogAction
+              className="rounded-full bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={() => {
+                if (deleting) remove.mutate(deleting.id);
+                setDeleting(null);
+              }}
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
