@@ -15,14 +15,11 @@ export default defineConfig({
     // nitro/vite builds from this
     server: { entry: "server" },
   },
-  nitro: {
+    nitro: {
     preset: "vercel",
-  },
-  vite: {
-    server: {
-      host: "0.0.0.0",
-      port: 3000,
-      allowedHosts: true,
+    output: {
+      dir: ".vercel/output",
+      serverDir: ".vercel/output/functions/__server.func",
+      publicDir: ".vercel/output/static",
     },
   },
-});
